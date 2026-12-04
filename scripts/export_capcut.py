@@ -1,24 +1,61 @@
 #!/usr/bin/env python3
 """
-Shuimo 2.5D Studio - CapCut Desktop Draft Exporter
+YaxStudio - CapCut Desktop Draft Exporter
 Generates a CapCut-compatible draft folder (draft_content.json & draft_meta_info.json)
-containing timed visual tracks, VO audio placeholders, and subtitle segments so you can
-fine-tune Ink-Bleed overlays or export directly in CapCut Desktop (or connect via custom MCP).
+containing timed visual tracks (.mp4/.png/.jpg/.jpeg/.webp), VO audio tracks, optional BGM,
+and subtitle segments ready to open in CapCut Desktop.
 """
 
 import argparse
 import json
+import subprocess
 import time
 import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 US = 1_000_000  # CapCut uses microseconds
+IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp")
+AUDIO_EXTS = (".mp3", ".wav", ".m4a")
 
 
 def load_json(path: Path) -> dict:
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+def probe_duration_sec(path: Path, fallback: float) -> float:
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1", str(path),
+            ],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        return max(0.1, float(out))
+    except Exception:
+        return fallback
+
+
+def find_media_asset(assets_dir: Path, sid: str) -> tuple[Path, str]:
+    clip_path = assets_dir / "clips" / f"{sid}.mp4"
+    if clip_path.exists():
+        return clip_path, "video"
+    for ext in IMAGE_EXTS:
+        img_path = assets_dir / "images" / f"{sid}{ext}"
+        if img_path.exists():
+            return img_path, "photo"
+    return assets_dir / "images" / f"{sid}.png", "photo"
+
+
+def find_audio_asset(assets_dir: Path, sid: str) -> Path | None:
+    for ext in AUDIO_EXTS:
+        cand = assets_dir / "audio" / f"{sid}{ext}"
+        if cand.exists():
+            return cand
+    return None
 
 
 def export_capcut_draft(storyboard_path: Path, assets_dir: Path, draft_dir: Path) -> Path:
@@ -31,21 +68,22 @@ def export_capcut_draft(storyboard_path: Path, assets_dir: Path, draft_dir: Path
     now_us = int(time.time() * US)
 
     videos_mat = []
+    audios_mat = []
     texts_mat = []
     video_segments = []
+    vo_segments = []
+    bgm_segments = []
     text_segments = []
 
     cursor_us = 0
     for shot in story["shots"]:
         sid = shot["id"]
-        dur_us = int(float(shot["duration"]) * US)
+        dur_sec = float(shot["duration"])
+        dur_us = int(dur_sec * US)
         mat_id = str(uuid.uuid4()).upper()
         txt_id = str(uuid.uuid4()).upper()
 
-        clip_path = assets_dir / "clips" / f"{sid}.mp4"
-        img_path = assets_dir / "images" / f"{sid}.png"
-        media_path = clip_path if clip_path.exists() else img_path
-        media_type = "video" if clip_path.exists() else "photo"
+        media_path, media_type = find_media_asset(assets_dir, sid)
 
         videos_mat.append({
             "id": mat_id,
@@ -63,22 +101,84 @@ def export_capcut_draft(storyboard_path: Path, assets_dir: Path, draft_dir: Path
             "target_timerange": {"start": cursor_us, "duration": dur_us},
             "source_timerange": {"start": 0, "duration": dur_us},
             "speed": 1.0,
-            "volume": 1.0,
+            "volume": 0.0 if media_type == "video" else 1.0,
         })
 
-        texts_mat.append({
-            "id": txt_id,
-            "type": "subtitle",
-            "content": json.dumps({"text": shot["vo_text"]}, ensure_ascii=False),
-        })
+        vo_path = find_audio_asset(assets_dir, sid)
+        if vo_path is not None:
+            vo_id = str(uuid.uuid4()).upper()
+            vo_dur_sec = min(dur_sec, probe_duration_sec(vo_path, dur_sec))
+            vo_dur_us = int(vo_dur_sec * US)
+            audios_mat.append({
+                "id": vo_id,
+                "type": "extract_music",
+                "path": str(vo_path.resolve()),
+                "duration": vo_dur_us,
+                "name": vo_path.name,
+            })
+            vo_segments.append({
+                "id": str(uuid.uuid4()).upper(),
+                "material_id": vo_id,
+                "target_timerange": {"start": cursor_us + int(0.2 * US), "duration": vo_dur_us},
+                "source_timerange": {"start": 0, "duration": vo_dur_us},
+                "speed": 1.0,
+                "volume": 1.0,
+            })
 
-        text_segments.append({
-            "id": str(uuid.uuid4()).upper(),
-            "material_id": txt_id,
-            "target_timerange": {"start": cursor_us + int(0.3 * US), "duration": max(US, dur_us - int(0.6 * US))},
-        })
+        vo_text = shot.get("vo_text", "").strip()
+        if vo_text:
+            texts_mat.append({
+                "id": txt_id,
+                "type": "subtitle",
+                "content": json.dumps({"text": vo_text}, ensure_ascii=False),
+            })
+            text_segments.append({
+                "id": str(uuid.uuid4()).upper(),
+                "material_id": txt_id,
+                "target_timerange": {
+                    "start": cursor_us + int(0.3 * US),
+                    "duration": max(US, dur_us - int(0.6 * US)),
+                },
+            })
 
         cursor_us += dur_us
+
+    # Optional BGM track
+    bgm_str = str(story.get("audio", {}).get("bgm_path", "")).strip()
+    if bgm_str:
+        bgm_path = Path(bgm_str)
+        if not bgm_path.is_absolute():
+            cand = storyboard_path.parent / bgm_path
+            if cand.exists():
+                bgm_path = cand
+        if bgm_path.exists() and cursor_us > 0:
+            bgm_id = str(uuid.uuid4()).upper()
+            bgm_src_us = int(probe_duration_sec(bgm_path, cursor_us / US) * US)
+            bgm_play_us = min(cursor_us, bgm_src_us)
+            audios_mat.append({
+                "id": bgm_id,
+                "type": "music",
+                "path": str(bgm_path.resolve()),
+                "duration": bgm_src_us,
+                "name": bgm_path.name,
+            })
+            bgm_segments.append({
+                "id": str(uuid.uuid4()).upper(),
+                "material_id": bgm_id,
+                "target_timerange": {"start": 0, "duration": bgm_play_us},
+                "source_timerange": {"start": 0, "duration": bgm_play_us},
+                "speed": 1.0,
+                "volume": 0.25,
+            })
+
+    tracks = [
+        {"id": str(uuid.uuid4()).upper(), "type": "video", "segments": video_segments},
+        {"id": str(uuid.uuid4()).upper(), "type": "text", "segments": text_segments},
+    ]
+    if vo_segments:
+        tracks.append({"id": str(uuid.uuid4()).upper(), "type": "audio", "segments": vo_segments})
+    if bgm_segments:
+        tracks.append({"id": str(uuid.uuid4()).upper(), "type": "audio", "segments": bgm_segments})
 
     draft_content = {
         "id": draft_id,
@@ -88,13 +188,10 @@ def export_capcut_draft(storyboard_path: Path, assets_dir: Path, draft_dir: Path
         "duration": cursor_us,
         "materials": {
             "videos": videos_mat,
-            "audios": [],
+            "audios": audios_mat,
             "texts": texts_mat,
         },
-        "tracks": [
-            {"id": str(uuid.uuid4()).upper(), "type": "video", "segments": video_segments},
-            {"id": str(uuid.uuid4()).upper(), "type": "text", "segments": text_segments},
-        ],
+        "tracks": tracks,
     }
 
     draft_meta = {
@@ -109,7 +206,10 @@ def export_capcut_draft(storyboard_path: Path, assets_dir: Path, draft_dir: Path
     (draft_dir / "draft_content.json").write_text(json.dumps(draft_content, indent=2, ensure_ascii=False), encoding="utf-8")
     (draft_dir / "draft_meta_info.json").write_text(json.dumps(draft_meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    print(f"[OK] CapCut Draft exported to: {draft_dir}")
+    print(
+        f"[OK] CapCut Draft exported to: {draft_dir} "
+        f"({len(video_segments)} visual, {len(vo_segments)} VO, {len(bgm_segments)} BGM, {len(text_segments)} subtitle)"
+    )
     print("     Salin folder ini ke direktori CapCut Drafts Anda (umumnya: %LOCALAPPDATA%\\CapCut\\User Data\\Projects\\com.lveditor.draft\\)")
     return draft_dir
 

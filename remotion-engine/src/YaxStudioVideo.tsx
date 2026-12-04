@@ -25,6 +25,26 @@ interface ShotData {
   audio_src: string | null;
 }
 
+interface ManifestData {
+  project_title: string;
+  episode_label: string;
+  visual_style?: string;
+  paper_overlay?: boolean;
+  enable_ink_particles?: boolean;
+  vignette_opacity?: number;
+  width: number;
+  height: number;
+  fps: number;
+  subtitle_style?: "outline" | "box" | "none";
+  subtitle_margin_v?: number;
+  subtitle_font_size?: number;
+  title_duration?: number;
+  bgm_src?: string | null;
+  shots: ShotData[];
+}
+
+const projectManifest = manifest as ManifestData;
+
 function accentToHex(accent: string): string {
   const a = accent.toLowerCase();
   if (a.includes("crimson") || a.includes("red")) return "#E8564A";
@@ -144,6 +164,11 @@ const ShuimoShot: React.FC<{ shot: ShotData; index: number; durationInFrames: nu
   );
 
   const accentHex = accentToHex(shot.accent_color || "warm gold");
+  const visualStyle = projectManifest.visual_style || "shuimo_ink_wash";
+  const enableInkParticles =
+    projectManifest.enable_ink_particles ??
+    (visualStyle === "shuimo_ink_wash" || visualStyle === "anime_metaphor");
+  const vignetteOpacity = projectManifest.vignette_opacity ?? 0.58;
 
   return (
     <AbsoluteFill style={{ backgroundColor: "#0B0A09", opacity: fade }}>
@@ -166,25 +191,28 @@ const ShuimoShot: React.FC<{ shot: ShotData; index: number; durationInFrames: nu
         ) : null}
       </AbsoluteFill>
 
-      {/* Subtle warm Xuan vignette */}
-      <AbsoluteFill
-        style={{
-          background:
-            "radial-gradient(circle at center, transparent 52%, rgba(10, 9, 8, 0.58) 100%)",
-          pointerEvents: "none",
-        }}
-      />
+      {/* Style-aware vignette (subtle on clean 3D/sketch styles, richer on Shuimo/Documentary) */}
+      {vignetteOpacity > 0 ? (
+        <AbsoluteFill
+          style={{
+            background: `radial-gradient(circle at center, transparent 52%, rgba(10, 9, 8, ${vignetteOpacity}) 100%)`,
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
 
-      {/* Dynamic Foreground Ink Petals & Embers */}
-      <InkParticles seed={index + 1} accentHex={accentHex} count={16} />
+      {/* Style-aware foreground particles (enabled for Shuimo & Anime-Metaphor) */}
+      {enableInkParticles ? (
+        <InkParticles seed={index + 1} accentHex={accentHex} count={16} />
+      ) : null}
 
       {/* Word-by-word Kinetic Caption */}
       <KineticCaption
         text={shot.vo_text}
         durationInFrames={durationInFrames}
-        styleMode={(manifest.subtitle_style as "outline" | "box" | "none") || "outline"}
-        fontSize={manifest.subtitle_font_size || 52}
-        marginV={manifest.subtitle_margin_v || 340}
+        styleMode={projectManifest.subtitle_style || "outline"}
+        fontSize={projectManifest.subtitle_font_size || 52}
+        marginV={projectManifest.subtitle_margin_v || 340}
         highlightColor={accentHex}
       />
 
@@ -197,7 +225,7 @@ const ShuimoShot: React.FC<{ shot: ShotData; index: number; durationInFrames: nu
 export const YaxStudioVideo: React.FC = () => {
   const frame = useCurrentFrame();
   const { durationInFrames, fps } = useVideoConfig();
-  const titleFrames = Math.round((manifest.title_duration || 2.2) * fps);
+  const titleFrames = Math.round((projectManifest.title_duration || 2.2) * fps);
   const overlapFrames = Math.round(0.6 * fps);
 
   let cursor = titleFrames - overlapFrames;
@@ -206,13 +234,13 @@ export const YaxStudioVideo: React.FC = () => {
     <AbsoluteFill style={{ backgroundColor: "#080808" }}>
       <Sequence from={0} durationInFrames={titleFrames}>
         <TitleCard
-          title={manifest.project_title}
-          episode={manifest.episode_label}
+          title={projectManifest.project_title}
+          episode={projectManifest.episode_label}
           durationInFrames={titleFrames}
         />
       </Sequence>
 
-      {(manifest.shots as ShotData[]).map((shot, idx) => {
+      {projectManifest.shots.map((shot, idx) => {
         const durFrames = Math.round(shot.duration * fps);
         const startFrame = Math.max(0, cursor);
         cursor += durFrames - overlapFrames;
@@ -236,7 +264,7 @@ export const YaxStudioVideo: React.FC = () => {
         }}
       />
 
-      {manifest.bgm_src ? <Audio src={staticFile(manifest.bgm_src)} volume={0.18} loop /> : null}
+      {projectManifest.bgm_src ? <Audio src={staticFile(projectManifest.bgm_src)} volume={0.18} loop /> : null}
     </AbsoluteFill>
   );
 };

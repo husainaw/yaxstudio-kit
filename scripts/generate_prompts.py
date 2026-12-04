@@ -98,10 +98,11 @@ def build_prompt_pack(storyboard_path: Path, output_dir: Path) -> Path:
     for idx, shot in enumerate(story["shots"], start=1):
         accent = shot.get("accent_color") or theme["default_accents"][(idx - 1) % len(theme["default_accents"])]
         color_line = style_spec["color_rule"].format(accent=accent)
+        world_keywords = str(story.get("world_setting", "")).strip() or theme["world_keywords"]
 
         image_prompt = (
             f"{style_spec['art_style']}. "
-            f"World setting: {theme['world_keywords']}. "
+            f"World setting: {world_keywords}. "
             f"Composition: {shot['composition']}. "
             f"Characters: {char_block}. "
             f"Technique: {style_spec['technique']}. "
