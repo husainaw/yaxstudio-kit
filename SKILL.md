@@ -24,6 +24,7 @@ All bundled configs and scripts live relative to this skill folder (`<skill_dir>
 - `scripts/generate_vo.py` — Free neural Voice-Over generator via `edge-tts` with automatic shot duration syncing.
 - `scripts/render_video.py` — Native 2.5D Ken Burns/Parallax + Veo Hybrid compositor with style-aware Xuan rice-paper texture (`paper_overlay`), organic `xfade` transitions, PlayRes-aware `.ass` subtitle overlays (`box`, `outline`, `none`), parallel multi-core rendering (`--workers`, `--fast`), and Chapter Chunking (`--chunk-size 10`) for 10+ min Long-Form videos.
 - `scripts/export_capcut.py` — Exports a CapCut Desktop draft (`draft_content.json` + `draft_meta_info.json`).
+- `scripts/generate_thumbnail.py` — Automated 9:16 Cover/Thumbnail generator (Locked Default **Style A: Editorial Sans + Amber Pill**, IG 3:4 profile grid safe zone, auto-fit curiosity-gap typography, directional dark scrim & soft highlight glow).
 - `scripts/sync_remotion.py` + `remotion-engine/` — **Gen-2 Remotion Studio Engine (React/TypeScript)** reading the exact same `storyboard.json` for interactive browser timeline preview (`npm run studio`), word-by-word highlighted kinetic captions, floating ink petals/embers, and golden progress bar (`npm run render`). Note: Always use `<Video>` (not `<OffthreadVideo>`) on Windows to avoid local proxy timeouts.
 
 ## Local Web App Mode (`d:\ANTIGRAVITY\STORY`)
@@ -94,6 +95,25 @@ When starting a new video in chat without full parameters, present this compact 
    ```powershell
    python scripts/export_capcut.py --storyboard project/storyboard.json --assets assets --out output/capcut_<slug>
    ```
+
+---
+
+### Phase 5: Automated Cover Thumbnail & Social Launch Pack (Mandatory Final Deliverables)
+At the end of every completed video/animation session, **never ship only the `.mp4`** — always generate and deliver BOTH:
+1. **Automated 9:16 Cover Thumbnail (`output/thumbnail_9x16.png`):**
+   - Run `python <skill_dir>/scripts/generate_thumbnail.py` on the episode's most emotionally arresting hero frame using the locked channel default (**Style A: Editorial Sans + Amber Pill `#F4B852`**):
+     - Short 3–5 word curiosity-gap hook (never repeat the title word-for-word), strictly 1–2 highlighted keywords inside the Amber Pill, plus a quiet eyebrow tag & optional micro-subline.
+     - Automatically positioned inside the Instagram 3:4 profile grid safe zone (`y=260..1600`) without covering faces or TikTok bottom UI.
+2. **Ready-to-Post 2026–2027 Social SEO Caption & Hashtag Pack** (saved to `output/social_pack.md` and included cleanly in the final reply):
+- **Default Brand Channels (unless user specifies another account):**
+  - TikTok: `@kalamana.us` · Instagram: `@kalamana.us` · YouTube: `@kalamana.bercerita` · Serial Tag (always Slot #5): `#KalamanaBercerita`
+- **2026–2027 Social SEO Discipline:**
+  - **3-Way Keyword Match:** Keep primary keywords consistent across VO script, on-screen title, and the first 110 characters of the caption.
+  - **4–5 Niche Hashtags Max:** 1 category + 2–3 topic/nuance/source tags + `#KalamanaBercerita`. **Never use generic spam tags** (`#fyp`, `#viral`, `#foryou`, `#reelsviral`).
+- **Required Deliverables per Video:**
+  1. **TikTok (`@kalamana.us`):** Relatable/punchy hook + comment-trigger question + 4–5 hashtags + Pinned Comment.
+  2. **Instagram Reels (`@kalamana.us`):** Searchable hook + core story quote + Save/DM-Share CTA + 4–5 hashtags + manual **Alt Text** + Pinned Comment.
+  3. **YouTube (`@kalamana.bercerita`):** SEO Title (`<= 70` chars, append `#shorts` for vertical `<= 60s`) + natural keyword Description + 4–5 hashtags.
 
 ---
 
