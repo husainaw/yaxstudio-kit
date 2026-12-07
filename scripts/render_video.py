@@ -74,7 +74,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def load_json(path: Path) -> dict:
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, "r", encoding="utf-8-sig") as f:
         return json.load(f)
 
 
@@ -88,10 +88,96 @@ def probe_duration(path: Path) -> float:
 
 def run_ffmpeg(cmd: list[str], desc: str) -> None:
     print(f"[FFMPEG] {desc}...")
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
     if proc.returncode != 0:
         print(proc.stderr[-1500:], file=sys.stderr)
         raise RuntimeError(f"FFmpeg failed during: {desc}")
+
+
+def run_qa_checks(out_mp4: Path, expected_duration: float, title_dur: float = 2.2) -> dict:
+    """Run automated post-render QA: metadata probe, blackdetect, and volumedetect."""
+    print(f"\n[QA] Menjalankan verifikasi otomatis pada {out_mp4.name}...")
+    report: dict = {
+        "duration": None,
+        "resolution": None,
+        "fps": None,
+        "black_segments_unexpected": [],
+        "mean_volume_db": None,
+        "max_volume_db": None,
+        "warnings": [],
+    }
+
+    # 1. Probe metadata
+    probe_cmd = [
+        "ffprobe", "-v", "error",
+        "-show_entries", "format=duration:stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate",
+        "-of", "json", str(out_mp4)
+    ]
+    probe_proc = subprocess.run(probe_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    if probe_proc.returncode == 0:
+        meta = json.loads(probe_proc.stdout)
+        dur = float(meta.get("format", {}).get("duration", 0.0))
+        report["duration"] = dur
+        for st in meta.get("streams", []):
+            if st.get("codec_type") == "video":
+                report["resolution"] = f"{st.get('width')}x{st.get('height')}"
+                report["fps"] = st.get("avg_frame_rate") or st.get("r_frame_rate")
+        if abs(dur - expected_duration) > 1.5:
+            report["warnings"].append(
+                f"Durasi aktual ({dur:.2f}s) meleset dari estimasi ({expected_duration:.2f}s)"
+            )
+        print(f"[QA] Metadata : durasi={dur:.2f}s | resolusi={report['resolution']} | fps={report['fps']}")
+
+    # 2. Blackdetect (abaikan area Title Card hitam di awal video)
+    bd_proc = subprocess.run(
+        ["ffmpeg", "-i", str(out_mp4), "-vf", "blackdetect=d=0.25:pix_th=0.05", "-an", "-f", "null", "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace"
+    )
+    black_pattern = re.compile(r"black_start:([\d.]+)\s+black_end:([\d.]+)\s+black_duration:([\d.]+)")
+    for m in black_pattern.finditer(bd_proc.stderr):
+        b_start, b_end, b_dur = float(m.group(1)), float(m.group(2)), float(m.group(3))
+        if b_end <= title_dur + 0.35:
+            continue
+        seg = {"start": b_start, "end": b_end, "duration": b_dur}
+        report["black_segments_unexpected"].append(seg)
+        report["warnings"].append(
+            f"Layar hitam tak disengaja di {b_start:.2f}s - {b_end:.2f}s ({b_dur:.2f}s)"
+        )
+    if not report["black_segments_unexpected"]:
+        print("[QA] Video    : OK (0 segmen layar hitam tak disengaja)")
+    else:
+        print(f"[QA] Video    : WARNING ({len(report['black_segments_unexpected'])} segmen layar hitam)")
+
+    # 3. Volumedetect (cek clipping, terlalu pelan, atau bisu)
+    vd_proc = subprocess.run(
+        ["ffmpeg", "-i", str(out_mp4), "-af", "volumedetect", "-vn", "-f", "null", "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace"
+    )
+    mean_m = re.search(r"mean_volume:\s*([-\d.]+)\s*dB", vd_proc.stderr)
+    max_m = re.search(r"max_volume:\s*([-\d.]+)\s*dB", vd_proc.stderr)
+    if mean_m and max_m:
+        mean_db = float(mean_m.group(1))
+        max_db = float(max_m.group(1))
+        report["mean_volume_db"] = mean_db
+        report["max_volume_db"] = max_db
+        if mean_db <= -80.0:
+            report["warnings"].append(f"Audio tampak bisu total (mean_volume={mean_db:.1f} dB)")
+        elif mean_db < -26.0:
+            report["warnings"].append(f"Audio terlalu pelan (mean_volume={mean_db:.1f} dB)")
+        if max_db >= -0.1:
+            report["warnings"].append(f"Audio menyentuh batas clipping (max_volume={max_db:.1f} dB)")
+        status_a = "OK" if not any("Audio" in w for w in report["warnings"]) else "WARNING"
+        print(f"[QA] Audio    : {status_a} (mean={mean_db:.1f} dB | max={max_db:.1f} dB)")
+    else:
+        report["warnings"].append("Stream audio tidak terbaca oleh volumedetect")
+        print("[QA] Audio    : WARNING (tidak terbaca)")
+
+    if report["warnings"]:
+        for w in report["warnings"]:
+            print(f"[QA WARNING] {w}")
+    else:
+        print("[QA] HASIL    : LOLOS SEMUA CEK!")
+    return report
 
 
 def probe_video_encoder(requested: str = "auto") -> tuple[str, str]:
@@ -719,7 +805,8 @@ def render_single_shot(idx: int, shot: dict, assets_dir: Path, work_dir: Path, p
 def render_project(storyboard_path: Path, assets_dir: Path, out_mp4: Path,
                    demo: bool = False, reuse_video: bool = False, subtitle_style: str = "box",
                    workers: int = 2, chunk_size: int = 10, fast: bool = True,
-                   encoder: str = "auto", gpu_motion: str = "auto") -> Path:
+                   encoder: str = "auto", gpu_motion: str = "auto",
+                   ducking: bool = True, run_qa: bool = True) -> Path:
     presets = load_json(ROOT / "config" / "presets.json")
     story = load_json(storyboard_path)
 
@@ -858,49 +945,69 @@ def render_project(storyboard_path: Path, assets_dir: Path, out_mp4: Path,
         ass_escaped = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:")
         fc_parts = [f"[0:v]ass='{ass_escaped}',format={final_pix}[vsub]"]
 
+    fade_st = max(0.0, total_duration - 2.0)
     if not has_bgm and master_vo is None:
         cmd.extend(["-f", "lavfi", "-t", f"{total_duration:.2f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"])
         cmd.extend([
             "-filter_complex", ";".join(fc_parts),
             "-map", "[vsub]", "-map", "1:a",
             *final_vcodec,
-            "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart",
             str(out_mp4)
         ])
     elif master_vo is not None and not has_bgm:
         cmd.extend(["-i", str(master_vo)])
+        fc_parts.append("[1:a]aformat=sample_rates=48000:channel_layouts=stereo,alimiter=limit=0.95[aout]")
         cmd.extend([
             "-filter_complex", ";".join(fc_parts),
-            "-map", "[vsub]", "-map", "1:a",
+            "-map", "[vsub]", "-map", "[aout]",
             *final_vcodec,
-            "-c:a", "aac", "-b:a", "192k", "-t", f"{total_duration:.2f}", "-movflags", "+faststart",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{total_duration:.2f}", "-movflags", "+faststart",
             str(out_mp4)
         ])
     elif has_bgm and master_vo is None:
         bgm_vol = story.get("audio", {}).get("bgm_volume_db", -16)
         cmd.extend(["-stream_loop", "-1", "-t", f"{total_duration:.2f}", "-i", str(bgm_file)])
-        fc_parts.append(f"[1:a]volume={bgm_vol}dB[aout]")
+        fc_parts.append(
+            f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo,"
+            f"volume={bgm_vol}dB,afade=t=out:st={fade_st:.2f}:d=2.0,alimiter=limit=0.95[aout]"
+        )
         cmd.extend([
             "-filter_complex", ";".join(fc_parts),
             "-map", "[vsub]", "-map", "[aout]",
             *final_vcodec,
-            "-c:a", "aac", "-b:a", "192k", "-t", f"{total_duration:.2f}", "-movflags", "+faststart",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{total_duration:.2f}", "-movflags", "+faststart",
             str(out_mp4)
         ])
     else:
-        bgm_vol = story.get("audio", {}).get("bgm_volume_db", -16)
+        bgm_vol = story.get("audio", {}).get("bgm_volume_db", -14)
         cmd.extend(["-i", str(master_vo), "-stream_loop", "-1", "-t", f"{total_duration:.2f}", "-i", str(bgm_file)])
-        fc_parts.append(f"[2:a]volume={bgm_vol}dB[bgm]")
-        fc_parts.append("[1:a][bgm]amix=inputs=2:duration=first:dropout_transition=2[aout]")
+        if ducking:
+            fc_parts.append("[1:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit=2[vo_sc][vo_mix]")
+            fc_parts.append(
+                f"[2:a]aformat=sample_rates=48000:channel_layouts=stereo,"
+                f"volume={bgm_vol}dB,afade=t=out:st={fade_st:.2f}:d=2.0[bgm_pre]"
+            )
+            fc_parts.append("[bgm_pre][vo_sc]sidechaincompress=threshold=0.03:ratio=6:attack=25:release=350[bgm_duck]")
+            fc_parts.append("[vo_mix][bgm_duck]amix=inputs=2:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[aout]")
+        else:
+            fc_parts.append("[1:a]aformat=sample_rates=48000:channel_layouts=stereo[vo_mix]")
+            fc_parts.append(
+                f"[2:a]aformat=sample_rates=48000:channel_layouts=stereo,"
+                f"volume={bgm_vol}dB,afade=t=out:st={fade_st:.2f}:d=2.0[bgm]"
+            )
+            fc_parts.append("[vo_mix][bgm]amix=inputs=2:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[aout]")
         cmd.extend([
             "-filter_complex", ";".join(fc_parts),
             "-map", "[vsub]", "-map", "[aout]",
             *final_vcodec,
-            "-c:a", "aac", "-b:a", "192k", "-t", f"{total_duration:.2f}", "-movflags", "+faststart",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", f"{total_duration:.2f}", "-movflags", "+faststart",
             str(out_mp4)
         ])
 
     run_ffmpeg(cmd, f"Burn subtitles, mix audio, and export final MP4 ({resolved_encoder})")
+    if run_qa:
+        run_qa_checks(out_mp4, expected_duration=total_duration, title_dur=title_dur)
     print(f"\n[DONE] Final video rendered: {out_mp4}")
     return out_mp4
 
@@ -929,12 +1036,15 @@ def main():
         choices=["auto", "cuda", "cpu"],
         help="2.5D Ken Burns/Parallax engine: auto (PyTorch CUDA GPU if available), cuda, or cpu (FFmpeg zoompan).",
     )
+    parser.add_argument("--no-ducking", action="store_true", help="Disable automatic BGM sidechain ducking under VO.")
+    parser.add_argument("--skip-qa", action="store_true", help="Skip post-render blackdetect/volumedetect QA verification.")
     args = parser.parse_args()
     render_project(
         Path(args.storyboard), Path(args.assets), Path(args.out),
         demo=args.demo, reuse_video=args.reuse_video, subtitle_style=args.subtitle_style,
         workers=args.workers, chunk_size=args.chunk_size, fast=args.fast,
         encoder=args.encoder, gpu_motion=args.gpu_motion,
+        ducking=not args.no_ducking, run_qa=not args.skip_qa,
     )
 
 

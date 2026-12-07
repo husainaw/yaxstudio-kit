@@ -29,10 +29,11 @@ All bundled configs and scripts live relative to this skill folder (`<skill_dir>
   - `studio_vo` (8 Multilingual V2 voices + dramatic punctuation pacing + Shure-SM7B broadcast mastering),
   - `openvoice_lib` (10 local NVIDIA GPU OpenVoice v2 Indonesian personas + `--blend` voice mixing via companion `/yaxstudio-openvoice` skill),
   - `openvoice_clone` (local NVIDIA GPU zero-shot voice cloning from any 5–15s reference audio via companion `/yaxstudio-openvoice` skill).
-- `scripts/render_video.py` — Native GPU-accelerated 2.5D Ken Burns/Parallax + Veo Hybrid compositor supporting `.png`/`.jpg`/`.jpeg`/`.webp` images, style-aware Xuan rice-paper texture (`paper_overlay` & `paper_opacity` from `config/visual_styles.json`), organic `xfade` transitions, PlayRes-aware `.ass` subtitle overlays (`box`, `outline`, `none`), **always-fast default (`--fast` on by default, `--no-fast` optional)**, **PyTorch CUDA 2.5D GPU motion + GPU NV12** (`--gpu-motion auto|cuda|cpu`, auto-bootstrapping into the local CUDA `.venv`), automatic GPU hardware H.264 encoding (`--encoder auto|nvenc|mf_gpu|cpu` supporting `h264_nvenc` and Windows `NVIDIA H.264 Encoder MFT` on GTX 1050 Ti with `libx264` fallback), and Chapter Chunking (`--chunk-size 10`) for 10+ min Long-Form videos.
+- `scripts/render_video.py` — Native GPU-accelerated 2.5D Ken Burns/Parallax + Veo Hybrid compositor supporting `.png`/`.jpg`/`.jpeg`/`.webp` images, style-aware Xuan rice-paper texture (`paper_overlay` & `paper_opacity` from `config/visual_styles.json`), organic `xfade` transitions, PlayRes-aware `.ass` subtitle overlays (`box`, `outline`, `none`), automatic BGM sidechain ducking + limiter + 2s fade-out (`--no-ducking` to disable), automated post-render QA (`ffprobe`, `blackdetect`, `volumedetect`; `--skip-qa` to skip), **always-fast default (`--fast` on by default, `--no-fast` optional)**, **PyTorch CUDA 2.5D GPU motion + GPU NV12** (`--gpu-motion auto|cuda|cpu`, auto-bootstrapping into the local CUDA `.venv`), automatic GPU hardware H.264 encoding (`--encoder auto|nvenc|mf_gpu|cpu` supporting `h264_nvenc` and Windows `NVIDIA H.264 Encoder MFT` on GTX 1050 Ti with `libx264` fallback), and Chapter Chunking (`--chunk-size 10`) for 10+ min Long-Form videos.
 - `scripts/export_capcut.py` — Exports a CapCut Desktop draft (`draft_content.json` + `draft_meta_info.json`) with timed visual tracks (`.mp4`/`.png`/`.jpg`/`.jpeg`/`.webp`), per-shot VO audio tracks, optional BGM track, and subtitle segments.
 - `scripts/generate_thumbnail.py` — Automated 9:16 Cover/Thumbnail generator (Locked Default **Style A: Editorial Sans + Amber Pill `#F4B852`**, IG 3:4 profile grid safe zone, auto-fit curiosity-gap typography, directional dark scrim & soft highlight glow).
 - `scripts/sync_remotion.py` + `remotion-engine/` — **Gen-2 Remotion Studio Engine (React/TypeScript)** reading the exact same `storyboard.json` (via CLI `--storyboard`, `--assets`, `--subtitle-style`) for interactive browser timeline preview (`npm run studio`), word-by-word highlighted kinetic captions, style-aware vignette & ink particles, and golden progress bar (`npm run render`). Note: Always use `<Video>` (not `<OffthreadVideo>`) on Windows to avoid local proxy timeouts.
+- **Integrated Companion Skill (`long-story-and-prompt-generator`):** Installed globally at `~/.gemini/config/skills/long-story-and-prompt-generator/SKILL.md` for **Cerita Panjang Bersambung (15–35+ mnt / 9 Episode)** complete with structured twist/foreshadowing scripts, **Google Flow Mode Agent batch briefings** (`face reference` + per-paragraph scenes), and optional **Avatar Host lip-sync** prompts.
 
 ## Local Web App Mode (Optional Companion Studio)
 YaxStudio can also be paired with its standalone **Local Web Studio** (`FastAPI` backend + `React/Vite/Tailwind` minimalist glassmorphism UI) if installed in `<web_studio_dir>` (local default on this workstation: `d:\ANTIGRAVITY\STORY`):
@@ -50,8 +51,8 @@ When starting a new video in chat without full parameters, present this compact 
 - **A. Judul / Ide Cerita:** *(1–3 kalimat)*
 - **B. Gaya Visual (Art Direction):**
   `1` Shuimo Ink-Wash *(default)* · `2` Dark Documentary · `3` 3D Explainer · `4` Anime-Metaphor · `5` Minimalist Sketch · `6` Crayon Storybook · `7` Cobalt Riso · `8` Kawaii Ink Doodle · `9` Papercraft Diorama · `10` Custom *(tulis sendiri)*
-- **C. Durasi Video:**
-  `1` 20–30 dtk (3 shot) · `2` 40–50 dtk (5 shot — **Rec Reels/TikTok**) · `3` 60–90 dtk (7–9 shot) · `4` 2–3 mnt (12–16 shot) · `5` 5–10 mnt (35–60 shot — **YouTube Long-Form Multi-Chapter**, pakai `--fast --workers 2 --chunk-size 10`)
+- **C. Durasi & Format Cerita:**
+  `1` 20–30 dtk (3 shot) · `2` 40–50 dtk (5 shot — **Rec Reels/TikTok**) · `3` 60–90 dtk (7–9 shot) · `4` 2–3 mnt (12–16 shot) · `5` 5–10 mnt (35–60 shot — **YouTube Long-Form Multi-Chapter**, pakai `--fast --workers 2 --chunk-size 10`) · `6` **Cerita Panjang Bersambung 15–35+ mnt** *(default 9 episode + Google Flow Mode Agent batch + `face reference` + Host Avatar opsional → aktifkan alur `long-story-and-prompt-generator`)*
 - **D. Tema Dunia Cerita:**
   `1` Epik Nusantara · `2` Wuxia/Xianxia · `3` Dark Samurai · `4` Mythic Fantasy · `5` Biografi/Filosofi · `6` Auto
 - **E. Platform & Rasio:**
@@ -70,6 +71,9 @@ When starting a new video in chat without full parameters, present this compact 
 ---
 
 ### Phase 2: Directing & Storyboard Creation
+Choose the directing branch matching **Option C** from Phase 1:
+
+#### Branch A — Standard YaxStudio Storyboard (`C.1`–`C.5`)
 1. Create or update `project/storyboard.json` (include `visual_style`, optional `custom_visual_style`, optional `"world_setting"` override for contemporary/custom settings so `generate_prompts.py` does not inherit mismatched preset world keywords, and `"audio": {"bgm_path": "<abs_path>", "bgm_volume_db": -15}` when local BGM is requested).
 2. Enforce **Visual DNA**:
    - Lock a single `character_sheet` description matching the selected `visual_style` so appearance stays identical across all shots.
@@ -93,13 +97,24 @@ When starting a new video in chat without full parameters, present this compact 
    ```
    *(Engine `studio_vo`, `openvoice_lib`, dan `openvoice_clone` otomatis mendelegasikan ke runtime CUDA `/yaxstudio-openvoice` di `C:\Users\Administrator\.gemini\antigravity\scratch\yaxstudio-openvoice\.venv`.)*
 
+#### Branch B — Cerita Panjang Bersambung (`C.6`: `long-story-and-prompt-generator`)
+When the user picks **`C.6`** (or asks for a multi-episode YouTube serial / horror storytelling 15–35+ min with Google Flow Mode Agent & optional Host):
+1. Read and follow **`~/.gemini/config/skills/long-story-and-prompt-generator/SKILL.md`** to generate the 3 structured production files in `output/long_story/`:
+   - `naskah-[slug].md` — Full episodic narration (01–14 sequence: Hook, Host Intro, Ep 1–4, Host Jeda Tengah, Ep 5–9, Penutup, Host Outro & CTA; or without host), verified word count (±135 words/min), twist, foreshadowing, and cliffhangers.
+   - `prompt-flow-agent-[slug].md` — Ready-to-paste **Google Flow Mode Agent** briefings (Briefing 0 `face reference` `[namatokoh].png` + 1 batch briefing per episode with `[PREFIKS]_EPxx_Pxx_Sx` codes and authentic Indonesian local nuance).
+   - `prompt-host-[slug].md` — Host avatar + 3 lip-sync video clips (skipped if user chooses *tanpa host*).
+2. For Voice-Over, offer any local engine from Phase 1 (`edge_tts`, `studio_vo`, `openvoice_lib`, `openvoice_clone`) per numbered section (`01`–`14`), **or** user-supplied external VO files (`01`–`14`) + host video clips.
+3. Proceed to Phase 3 (**Autonomous Browser Mode** driving Google Flow Mode Agent Batch, or manual mode if preferred) → Phase 4 (`render_video.py` with GPU acceleration, automatic BGM sidechain ducking, and `blackdetect`/`volumedetect` QA; or hand off custom programmatic 2D silhouette animation / `-14 LUFS` mastering to `motion-director` if requested) → Phase 5 (Thumbnail + Social SEO Pack).
+
 ---
 
 ### Phase 3: Visual Generation via Google Flow (Google AI Pro)
-- **Web App / Manual Mode (Preferred by user):** User copies 1-click Image/Veo prompts from the Google Flow Hub, generates at **x1 output** with exact aspect ratio on `https://flow.google.com/`, downloads at **1K Original**, and drags-and-drops files (single or batch) into the shot slots.
-- **Automated Local Chat Mode (when user picks auto-generate):** Launch parallel `image-generator` subagents (one per shot) with the exact locked `character_sheet`, target aspect ratio, single emotional accent color, and strict no-text constraint, then inspect every generated image via `read_file` before copying to `assets/images/shot_XX.jpg`.
-- **Autonomous Browser Mode (when requested in chat):** Delegate to the `browser` subagent (`Model: "flash"`) on `https://flow.google.com/`. If `accounts.google.com` is blocked, pause and ask the user to sign in directly in the browser pane, then resume via `send_message` on the same subagent.
-- Save downloaded images to `assets/images/shot_01.png` (or `.jpg`) and Veo clips to `assets/clips/shot_XX.mp4`. *(Clean old `shot_*` files from previous projects first!)*
+- **Autonomous Browser Mode (Default untuk alur otonom di chat):** Delegate to the `browser` subagent (`Model: "flash"`) on `https://flow.google.com/` with `x1` output and exact target aspect ratio. If `accounts.google.com` is blocked/requires login, pause and ask the user to sign in directly in the browser pane, then resume via `send_message` on the same subagent:
+  - **Branch A (`C.1`–`C.5`):** Subagent submits individual shot prompts (Imagen/Veo), downloads at **1K Original**, and saves to `assets/images/shot_XX.png` (or `.jpg`) and `assets/clips/shot_XX.mp4`.
+  - **Branch B (`C.6` — Autonomous Google Flow Mode Agent Batch):** Subagent switches Google Flow to **Agent Mode**, pastes **Briefing 0** (`face reference` `[namatokoh].png`) first and verifies exact asset naming (renaming/re-uploading if Flow did not name them automatically), then executes **Briefing Episode 1..N** sequentially (**1–2 episodes per turn**, splitting episodes >15 prompts into chunks of 8–15 to avoid context fatigue), downloads all generated scenes (`[PREFIKS]_EPxx_Pxx_Sx`) into `assets/media/`, and runs separate image-to-video generation for the Hook (`[PREFIKS]_EP01_HOOK`) and Host clips.
+- **Automated Local Chat Mode (when user picks local auto-generate):** Launch parallel `image-generator` subagents (one per shot) with the exact locked `character_sheet`, target aspect ratio, single emotional accent color, and strict no-text constraint, then inspect every generated image via `read_file` before copying to `assets/images/shot_XX.jpg`.
+- **Web App / Manual Mode (Optional):** User copies 1-click Image/Veo prompts (or pastes Briefing 0 & Episode briefings in Agent Mode) on `https://flow.google.com/`, downloads at **1K Original**, and drags-and-drops files (single or batch) into the shot slots or `assets/`.
+- *(Clean old `shot_*` or previous episode media files before starting a new project!)*
 
 ---
 
