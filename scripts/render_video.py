@@ -199,7 +199,7 @@ def probe_video_encoder(requested: str = "auto") -> tuple[str, str]:
                 "-f", "lavfi", "-i", "color=c=black:s=256x256:d=0.1:r=30",
                 "-frames:v", "1", "-c:v", "h264_nvenc", "-pix_fmt", "yuv420p", "-f", "null", "-",
             ],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
         )
         if p.returncode == 0:
             return "nvenc", "h264_nvenc (NVIDIA NVENC GPU)"
@@ -217,7 +217,7 @@ def probe_video_encoder(requested: str = "auto") -> tuple[str, str]:
                 "-c:v", "h264_mf", "-hw_encoding", "true", "-rate_control", "quality", "-quality", "80",
                 "-f", "null", "-",
             ],
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
         )
         if p.returncode == 0:
             m = re.search(r"MFT name:\s*'([^']+)'", p.stderr or "")
@@ -529,27 +529,42 @@ def wrap_ass_text(text: str, max_chars: int) -> str:
 
 
 def split_vo_chunks(text: str, start: float, end: float, max_chars: int) -> list[tuple[float, float, str]]:
+    text = text.strip()
+    wrapped = wrap_ass_text(text, max_chars)
     dur = max(0.8, end - start)
-    if len(text) <= max_chars * 2:
-        return [(start, end, wrap_ass_text(text, max_chars))]
+    if wrapped.count("\\N") < 2 or dur < 1.8:
+        return [(start, end, wrapped)]
+
     mid = len(text) // 2
     split_idx = -1
-    for sep in (". ", "... ", ": ", ", "):
-        pos = text.find(sep, max(10, mid - 25), min(len(text) - 8, mid + 25))
-        if pos != -1:
-            split_idx = pos + len(sep)
+    best_dist = 10**9
+    for sep in (". ", "! ", "? ", "... ", ": ", "; ", ", "):
+        search_from = max(8, mid - 30)
+        search_to = min(len(text) - 8, mid + 30)
+        pos = text.find(sep, search_from, search_to)
+        while pos != -1:
+            cand = pos + len(sep)
+            dist = abs(cand - mid)
+            if dist < best_dist:
+                best_dist = dist
+                split_idx = cand
+            pos = text.find(sep, pos + 1, search_to)
+        if split_idx != -1:
             break
     if split_idx == -1:
         split_idx = text.rfind(" ", 0, mid + 8)
-    if split_idx <= 0:
-        return [(start, end, wrap_ass_text(text, max_chars))]
+    if split_idx <= 0 or split_idx >= len(text) - 2:
+        return [(start, end, wrapped)]
+
     part1, part2 = text[:split_idx].strip(), text[split_idx:].strip()
+    if not part1 or not part2:
+        return [(start, end, wrapped)]
     ratio = len(part1) / max(1, len(part1) + len(part2))
     t_mid = start + dur * ratio
-    return [
-        (start, t_mid - 0.05, wrap_ass_text(part1, max_chars)),
-        (t_mid, end, wrap_ass_text(part2, max_chars)),
-    ]
+    return (
+        split_vo_chunks(part1, start, max(start + 0.4, t_mid - 0.05), max_chars)
+        + split_vo_chunks(part2, t_mid, max(t_mid + 0.4, end), max_chars)
+    )
 
 
 def compute_shot_timeline(shot_durations: list[float], xfade_dur: float, chunk_size: int) -> list[float]:
@@ -602,6 +617,8 @@ def build_subtitles_ass(story: dict, plat: dict, shot_starts: list[float], out_a
         dur = float(shot["duration"])
         start = shot_starts[idx] + 0.25
         end = shot_starts[idx] + dur - 0.35
+        if idx + 1 < len(shot_starts):
+            end = min(end, shot_starts[idx + 1] + 0.18)
         chunks = split_vo_chunks(shot["vo_text"].strip(), start, max(start + 0.8, end), max_chars)
         for c_start, c_end, c_text in chunks:
             events.append(
@@ -806,7 +823,8 @@ def render_project(storyboard_path: Path, assets_dir: Path, out_mp4: Path,
                    demo: bool = False, reuse_video: bool = False, subtitle_style: str = "box",
                    workers: int = 2, chunk_size: int = 10, fast: bool = True,
                    encoder: str = "auto", gpu_motion: str = "auto",
-                   ducking: bool = True, run_qa: bool = True) -> Path:
+                   ducking: bool = True, run_qa: bool = True,
+                   title_image: Path | None = None, black_title: bool = False) -> Path:
     presets = load_json(ROOT / "config" / "presets.json")
     story = load_json(storyboard_path)
 
@@ -826,6 +844,17 @@ def render_project(storyboard_path: Path, assets_dir: Path, out_mp4: Path,
     title_dur = 2.2
     xfade_dur = 0.85
     merged_video = work_dir / "merged_video.mp4"
+    # Anti-VO-truncation guard: ensure every shot duration exceeds VO + xfade + breathing room
+    for s in story["shots"]:
+        for ext in (".mp3", ".wav", ".m4a"):
+            vo_cand = assets_dir / "audio" / f"{s['id']}{ext}"
+            if vo_cand.exists():
+                vo_dur = probe_duration(vo_cand)
+                min_safe_dur = round(vo_dur + xfade_dur + 0.50, 2)
+                if float(s["duration"]) < min_safe_dur:
+                    print(f"[GUARD] Expanding {s['id']} duration {s['duration']}s -> {min_safe_dur}s (vo={vo_dur:.2f}s + xfade={xfade_dur}s)")
+                    s["duration"] = min_safe_dur
+                break
     shot_durations = [title_dur] + [float(s["duration"]) for s in story["shots"]]
     shot_starts = compute_shot_timeline(shot_durations, xfade_dur, chunk_size)
 
@@ -840,40 +869,73 @@ def render_project(storyboard_path: Path, assets_dir: Path, out_mp4: Path,
         print(f"[STYLE] visual_style={style_key} | paper_overlay={use_paper} (opacity={paper_opacity:.2f})")
         paper_path = generate_xuan_paper_texture(width, height, work_dir / "xuan_paper.png") if use_paper else None
 
-        # 1. Create Cross-Platform Black Title Card
-        title_img = Image.new("RGB", (width, height), (8, 8, 8))
-        draw = ImageDraw.Draw(title_img)
-        title_text = story.get("project_title", "Untitled")
-        ep_text = f"= {story.get('episode_label', 'Episode 1')} ="
-        font_candidates = [
-            "C:/Windows/Fonts/georgia.ttf",
-            "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
-            "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
-        ]
-        font_lg = font_sm = None
-        for fp in font_candidates:
-            if Path(fp).exists():
-                font_lg = ImageFont.truetype(fp, max(38, width // 26))
-                font_sm = ImageFont.truetype(fp, max(24, width // 42))
-                break
-        if font_lg is None:
-            font_lg = ImageFont.load_default()
-            font_sm = ImageFont.load_default()
+        # 1. Create Opening Title Card (prefer Thumbnail Cover if available; fallback to classic black card)
+        resolved_title_img: Path | None = None
+        if not black_title:
+            if title_image is not None and title_image.exists():
+                resolved_title_img = title_image
+            else:
+                for cand in (out_mp4.parent / "thumbnail_9x16.png", assets_dir / "thumbnail_9x16.png"):
+                    if cand.exists():
+                        resolved_title_img = cand
+                        break
 
-        tb = draw.textbbox((0, 0), title_text, font=font_lg)
-        draw.text(((width - (tb[2] - tb[0])) // 2, int(height * 0.42)), title_text, fill=(242, 236, 224), font=font_lg)
-        eb = draw.textbbox((0, 0), ep_text, font=font_sm)
-        draw.text(((width - (eb[2] - eb[0])) // 2, int(height * 0.54)), ep_text, fill=(205, 195, 175), font=font_sm)
         title_png = work_dir / "title_card.png"
-        title_img.save(title_png)
-
         title_clip = work_dir / "000_title.mp4"
         title_vcodec, title_pix = build_video_encode_args(resolved_encoder, fast=fast, crf=20, final=False)
-        run_ffmpeg([
-            "ffmpeg", "-y", "-loop", "1", "-t", str(title_dur), "-i", str(title_png),
-            "-vf", f"fade=t=in:st=0:d=0.6,fps={fps},format={title_pix}",
-            *title_vcodec, str(title_clip)
-        ], f"Render Title Card ({resolved_encoder})")
+
+        if resolved_title_img is not None:
+            print(f"[TITLE] Using cover thumbnail as opening card: {resolved_title_img.name}")
+            im_cov = Image.open(resolved_title_img).convert("RGB")
+            iw, ih = im_cov.size
+            scale = max(width / iw, height / ih)
+            nw, nh = int(round(iw * scale)), int(round(ih * scale))
+            im_cov = im_cov.resize((nw, nh), Image.Resampling.LANCZOS)
+            left, top = (nw - width) // 2, (nh - height) // 2
+            im_cov.crop((left, top, left + width, top + height)).save(title_png)
+            # Crisp frame-0 cover (no fade-from-black) with subtle 1.00 -> 1.03 zoom motion
+            frames_t = max(2, int(round(title_dur * fps)))
+            run_ffmpeg([
+                "ffmpeg", "-y", "-i", str(title_png),
+                "-vf", (
+                    f"scale={int(width * 1.15)}:{int(height * 1.15)}:flags=lanczos,"
+                    f"zoompan=z='1.0+0.03*on/{frames_t}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames_t}:s={width}x{height}:fps={fps},"
+                    f"format={title_pix}"
+                ),
+                "-t", str(title_dur),
+                *title_vcodec, str(title_clip)
+            ], f"Render Thumbnail Title Card ({resolved_encoder})")
+        else:
+            title_img = Image.new("RGB", (width, height), (8, 8, 8))
+            draw = ImageDraw.Draw(title_img)
+            title_text = story.get("project_title", "Untitled")
+            ep_text = f"= {story.get('episode_label', 'Episode 1')} ="
+            font_candidates = [
+                "C:/Windows/Fonts/georgia.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+                "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf",
+            ]
+            font_lg = font_sm = None
+            for fp in font_candidates:
+                if Path(fp).exists():
+                    font_lg = ImageFont.truetype(fp, max(38, width // 26))
+                    font_sm = ImageFont.truetype(fp, max(24, width // 42))
+                    break
+            if font_lg is None:
+                font_lg = ImageFont.load_default()
+                font_sm = ImageFont.load_default()
+
+            tb = draw.textbbox((0, 0), title_text, font=font_lg)
+            draw.text(((width - (tb[2] - tb[0])) // 2, int(height * 0.42)), title_text, fill=(242, 236, 224), font=font_lg)
+            eb = draw.textbbox((0, 0), ep_text, font=font_sm)
+            draw.text(((width - (eb[2] - eb[0])) // 2, int(height * 0.54)), ep_text, fill=(205, 195, 175), font=font_sm)
+            title_img.save(title_png)
+
+            run_ffmpeg([
+                "ffmpeg", "-y", "-loop", "1", "-t", str(title_dur), "-i", str(title_png),
+                "-vf", f"fade=t=in:st=0:d=0.6,fps={fps},format={title_pix}",
+                *title_vcodec, str(title_clip)
+            ], f"Render Title Card ({resolved_encoder})")
 
         # 2. GPU CUDA or Parallel Multi-Core Shot Rendering
         rendered_map: dict[int, Path] = {0: title_clip}
@@ -1038,6 +1100,8 @@ def main():
     )
     parser.add_argument("--no-ducking", action="store_true", help="Disable automatic BGM sidechain ducking under VO.")
     parser.add_argument("--skip-qa", action="store_true", help="Skip post-render blackdetect/volumedetect QA verification.")
+    parser.add_argument("--title-image", default="", help="Optional cover/thumbnail image to use as the opening title card (auto-uses output/thumbnail_9x16.png if present).")
+    parser.add_argument("--black-title", action="store_true", help="Force classic plain black text title card even when thumbnail_9x16.png exists.")
     args = parser.parse_args()
     render_project(
         Path(args.storyboard), Path(args.assets), Path(args.out),
@@ -1045,6 +1109,8 @@ def main():
         workers=args.workers, chunk_size=args.chunk_size, fast=args.fast,
         encoder=args.encoder, gpu_motion=args.gpu_motion,
         ducking=not args.no_ducking, run_qa=not args.skip_qa,
+        title_image=Path(args.title_image) if args.title_image else None,
+        black_title=args.black_title,
     )
 
 

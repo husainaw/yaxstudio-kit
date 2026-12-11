@@ -61,7 +61,7 @@ def _fit_font(font_path: Path, text: str, max_width: int, start_size: int, min_s
     return ImageFont.truetype(str(font_path), min_size)
 
 
-def _prepare_canvas(img_path: Path, shift_y_ratio: float = -0.03) -> Image.Image:
+def _prepare_canvas(img_path: Path, shift_y_ratio: float = -0.03, layout: str = "bottom") -> Image.Image:
     im = Image.open(img_path).convert("RGB")
     iw, ih = im.size
     scale = max(W / iw, H / ih) * 1.04
@@ -81,11 +81,16 @@ def _prepare_canvas(img_path: Path, shift_y_ratio: float = -0.03) -> Image.Image
     arr *= vig[..., None]
 
     y_norm = yy / float(H)
-    bot_scrim = np.clip((y_norm - 0.45) / 0.36, 0.0, 1.0) ** 1.45
-    arr *= (1.0 - 0.72 * bot_scrim[..., None])
-
-    top_scrim = np.clip((0.24 - y_norm) / 0.24, 0.0, 1.0) ** 1.5
-    arr *= (1.0 - 0.42 * top_scrim[..., None])
+    if layout == "top":
+        top_scrim = np.clip((0.52 - y_norm) / 0.42, 0.0, 1.0) ** 1.35
+        arr *= (1.0 - 0.68 * top_scrim[..., None])
+        bot_scrim = np.clip((y_norm - 0.80) / 0.20, 0.0, 1.0) ** 1.5
+        arr *= (1.0 - 0.22 * bot_scrim[..., None])
+    else:
+        bot_scrim = np.clip((y_norm - 0.45) / 0.36, 0.0, 1.0) ** 1.45
+        arr *= (1.0 - 0.72 * bot_scrim[..., None])
+        top_scrim = np.clip((0.24 - y_norm) / 0.24, 0.0, 1.0) ** 1.5
+        arr *= (1.0 - 0.42 * top_scrim[..., None])
 
     rng = np.random.default_rng(312)
     arr = np.clip(arr + rng.normal(0.0, 0.012, arr.shape), 0.0, 1.0)
@@ -142,8 +147,9 @@ def generate_thumbnail(
     sub: str = "",
     accent_hex: str = "#F4B852",
     shift_y: float = -0.03,
+    layout: str = "bottom",
 ) -> Path:
-    canvas = _prepare_canvas(image_path, shift_y_ratio=shift_y)
+    canvas = _prepare_canvas(image_path, shift_y_ratio=shift_y, layout=layout)
     ar, ag, ab = _parse_hex_rgb(accent_hex)
 
     f_eyebrow = ImageFont.truetype(str(FONT_MONO), 26)
@@ -159,7 +165,10 @@ def generate_thumbnail(
             [W // 2 - 48, pill_y + 44, W // 2 + 48, pill_y + 48], radius=2, fill=(ar, ag, ab, 230)
         )
 
-    y_cursor = 1175 if f_l2 else 1235
+    if layout == "top":
+        y_cursor = 385 if f_l2 else 425
+    else:
+        y_cursor = 1175 if f_l2 else 1235
     b1 = _measure(line1.upper(), f_l1)
     w1, h1 = b1[2] - b1[0], b1[3] - b1[1]
     _draw_shadow_text(canvas, ((W - w1) // 2 - b1[0], y_cursor), line1.upper(), f_l1, (246, 243, 236, 255))
@@ -215,9 +224,10 @@ def main() -> int:
     ap.add_argument("--sub", default="")
     ap.add_argument("--accent", default="#F4B852")
     ap.add_argument("--shift-y", type=float, default=-0.03)
+    ap.add_argument("--layout", choices=["bottom", "top"], default="bottom")
     args = ap.parse_args()
     generate_thumbnail(
-        Path(args.image), Path(args.out), args.eyebrow, args.line1, args.line2, args.highlight, args.sub, args.accent, args.shift_y
+        Path(args.image), Path(args.out), args.eyebrow, args.line1, args.line2, args.highlight, args.sub, args.accent, args.shift_y, args.layout
     )
     return 0
 
