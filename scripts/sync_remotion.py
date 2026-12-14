@@ -18,16 +18,66 @@ AUDIO_EXTS = (".mp3", ".wav", ".m4a")
 
 # Style-specific visual defaults for Remotion overlays
 STYLE_FX_DEFAULTS = {
-    "shuimo_ink_wash": {"enable_ink_particles": True, "vignette_opacity": 0.58},
-    "dark_cinematic_documentary": {"enable_ink_particles": False, "vignette_opacity": 0.55},
-    "3d_visual_explainer": {"enable_ink_particles": False, "vignette_opacity": 0.22},
-    "anime_metaphor": {"enable_ink_particles": True, "vignette_opacity": 0.38},
-    "minimalist_sketch_explainer": {"enable_ink_particles": False, "vignette_opacity": 0.14},
-    "whimsical_crayon_storybook": {"enable_ink_particles": False, "vignette_opacity": 0.08},
-    "cobalt_riso_editorial": {"enable_ink_particles": False, "vignette_opacity": 0.06},
-    "kawaii_ink_doodle": {"enable_ink_particles": False, "vignette_opacity": 0.0},
-    "pastel_papercraft_diorama": {"enable_ink_particles": False, "vignette_opacity": 0.14},
-    "custom": {"enable_ink_particles": False, "vignette_opacity": 0.35},
+    "shuimo_ink_wash": {
+        "enable_ink_particles": True,
+        "enable_doodle_particles": False,
+        "enable_line_boil": False,
+        "vignette_opacity": 0.58,
+    },
+    "dark_cinematic_documentary": {
+        "enable_ink_particles": False,
+        "enable_doodle_particles": False,
+        "enable_line_boil": False,
+        "vignette_opacity": 0.55,
+    },
+    "3d_visual_explainer": {
+        "enable_ink_particles": False,
+        "enable_doodle_particles": False,
+        "enable_line_boil": False,
+        "vignette_opacity": 0.22,
+    },
+    "anime_metaphor": {
+        "enable_ink_particles": True,
+        "enable_doodle_particles": False,
+        "enable_line_boil": False,
+        "vignette_opacity": 0.38,
+    },
+    "minimalist_sketch_explainer": {
+        "enable_ink_particles": False,
+        "enable_doodle_particles": False,
+        "enable_line_boil": False,
+        "vignette_opacity": 0.14,
+    },
+    "whimsical_crayon_storybook": {
+        "enable_ink_particles": False,
+        "enable_doodle_particles": False,
+        "enable_line_boil": False,
+        "vignette_opacity": 0.08,
+    },
+    "cobalt_riso_editorial": {
+        "enable_ink_particles": False,
+        "enable_doodle_particles": False,
+        "enable_line_boil": False,
+        "vignette_opacity": 0.06,
+    },
+    "kawaii_ink_doodle": {
+        "enable_ink_particles": False,
+        "enable_doodle_particles": True,
+        "enable_line_boil": True,
+        "vignette_opacity": 0.0,
+    },
+    "pastel_papercraft_diorama": {
+        "enable_ink_particles": False,
+        "enable_doodle_particles": False,
+        "enable_line_boil": False,
+        "vignette_opacity": 0.14,
+    },
+    "custom": {
+        "enable_ink_particles": False,
+        "enable_doodle_particles": False,
+        "enable_line_boil": False,
+        "vignette_opacity": 0.35,
+    },
 }
 
 
@@ -36,7 +86,7 @@ def resolve_style_fx(story: dict) -> dict:
     styles_path = ROOT / "config" / "visual_styles.json"
     paper_overlay = style_key in ("shuimo_ink_wash", "minimalist_sketch_explainer")
     if styles_path.exists():
-        styles = json.loads(styles_path.read_text(encoding="utf-8"))
+        styles = json.loads(styles_path.read_text(encoding="utf-8-sig"))
         spec = styles.get(style_key) or styles.get("shuimo_ink_wash") or {}
         paper_overlay = bool(spec.get("paper_overlay", paper_overlay))
     fx = STYLE_FX_DEFAULTS.get(style_key, STYLE_FX_DEFAULTS["custom"])
@@ -44,6 +94,8 @@ def resolve_style_fx(story: dict) -> dict:
         "visual_style": style_key,
         "paper_overlay": paper_overlay,
         "enable_ink_particles": fx["enable_ink_particles"],
+        "enable_doodle_particles": fx["enable_doodle_particles"],
+        "enable_line_boil": fx["enable_line_boil"],
         "vignette_opacity": fx["vignette_opacity"],
     }
 
@@ -52,10 +104,11 @@ def sync_remotion(
     storyboard_path: Path,
     assets_dir: Path,
     subtitle_style: str = "outline",
+    doodle_mode: str = "auto",
     remotion_dir: Path | None = None,
 ) -> Path:
-    presets = json.loads((ROOT / "config" / "presets.json").read_text(encoding="utf-8"))
-    story = json.loads(storyboard_path.read_text(encoding="utf-8"))
+    presets = json.loads((ROOT / "config" / "presets.json").read_text(encoding="utf-8-sig"))
+    story = json.loads(storyboard_path.read_text(encoding="utf-8-sig"))
     plat = presets["platforms"][story.get("platform", "reels_tiktok_9_16")]
     style_fx = resolve_style_fx(story)
 
@@ -120,12 +173,21 @@ def sync_remotion(
             shutil.copy2(bgm_src, media_dir / bgm_src.name)
             bgm_rel = f"project_data/media/{bgm_src.name}"
 
+    has_any_media = any(s.get("media_src") for s in shots_manifest)
+    if doodle_mode == "auto":
+        resolved_doodle_mode = "hybrid" if has_any_media else "programmatic"
+    else:
+        resolved_doodle_mode = doodle_mode
+
     manifest = {
         "project_title": story.get("project_title", "YaxStudio Video"),
         "episode_label": story.get("episode_label", "Episode 1"),
         "visual_style": style_fx["visual_style"],
+        "doodle_mode": resolved_doodle_mode,
         "paper_overlay": style_fx["paper_overlay"],
         "enable_ink_particles": style_fx["enable_ink_particles"],
+        "enable_doodle_particles": style_fx["enable_doodle_particles"],
+        "enable_line_boil": style_fx["enable_line_boil"],
         "vignette_opacity": style_fx["vignette_opacity"],
         "width": plat["width"],
         "height": plat["height"],
@@ -144,7 +206,8 @@ def sync_remotion(
     print(
         f"[SYNC] Remotion manifest written: {out_json} "
         f"({len(shots_manifest)} shots, {plat['width']}x{plat['height']}@{plat['fps']}fps, "
-        f"style={style_fx['visual_style']}, particles={style_fx['enable_ink_particles']})"
+        f"style={style_fx['visual_style']}, doodle_mode={resolved_doodle_mode}, "
+        f"particles={style_fx['enable_ink_particles'] or style_fx['enable_doodle_particles']})"
     )
     return out_json
 
@@ -153,13 +216,24 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Sync storyboard and assets into Remotion engine.")
     parser.add_argument("--storyboard", default=str(ROOT / "project" / "storyboard.json"))
     parser.add_argument("--assets", default=str(ROOT / "assets"))
-    parser.add_argument("--subtitle-style", default="outline", choices=["outline", "box", "none"])
+    parser.add_argument(
+        "--subtitle-style",
+        default="outline",
+        choices=["outline", "box", "kinetic", "diary", "none"],
+    )
+    parser.add_argument(
+        "--doodle-mode",
+        default="auto",
+        choices=["auto", "hybrid", "programmatic"],
+        help="For kawaii_ink_doodle: hybrid uses assets/images or clips; programmatic draws SVG vector character; auto chooses based on media presence.",
+    )
     parser.add_argument("--remotion-dir", default=str(ROOT / "remotion-engine"), help="Target remotion-engine directory.")
     args = parser.parse_args()
     sync_remotion(
         Path(args.storyboard),
         Path(args.assets),
         subtitle_style=args.subtitle_style,
+        doodle_mode=args.doodle_mode,
         remotion_dir=Path(args.remotion_dir),
     )
 

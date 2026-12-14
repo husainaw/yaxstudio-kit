@@ -11,6 +11,8 @@ dist/
 build/
 remotion-engine/public/
 remotion-engine/out/
+remotion-engine/src/manifest.json
+remotion-engine/package-lock.json
 
 # Local project media & outputs
 project/

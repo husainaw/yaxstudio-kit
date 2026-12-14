@@ -4,7 +4,8 @@ import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remo
 interface KineticCaptionProps {
   text: string;
   durationInFrames: number;
-  styleMode?: "outline" | "box" | "none";
+  styleMode?: "outline" | "box" | "kinetic" | "diary" | "none";
+  diaryMode?: boolean;
   fontSize?: number;
   marginV?: number;
   highlightColor?: string;
@@ -14,6 +15,7 @@ export const KineticCaption: React.FC<KineticCaptionProps> = ({
   text,
   durationInFrames,
   styleMode = "outline",
+  diaryMode = false,
   fontSize = 52,
   marginV = 320,
   highlightColor = "#F6C96E",
@@ -54,13 +56,14 @@ export const KineticCaption: React.FC<KineticCaptionProps> = ({
   );
 
   const isBox = styleMode === "box";
+  const isDiary = (diaryMode || styleMode === "diary") && !isBox;
 
   return (
     <AbsoluteFill
       style={{
         justifyContent: "flex-end",
         alignItems: "center",
-        paddingBottom: marginV,
+        paddingBottom: isDiary ? Math.min(marginV, 220) : marginV,
         paddingLeft: Math.round(width * 0.08),
         paddingRight: Math.round(width * 0.08),
         pointerEvents: "none",
@@ -70,9 +73,11 @@ export const KineticCaption: React.FC<KineticCaptionProps> = ({
         style={{
           opacity: fadeOpacity,
           textAlign: "center",
-          fontFamily: "Georgia, 'DejaVu Serif', serif",
+          fontFamily: isDiary
+            ? "'Trebuchet MS', 'Segoe UI', sans-serif"
+            : "Georgia, 'DejaVu Serif', serif",
           fontWeight: 700,
-          fontSize,
+          fontSize: isDiary ? Math.min(fontSize, 48) : fontSize,
           lineHeight: 1.32,
           padding: isBox ? "16px 26px" : "8px 12px",
           borderRadius: isBox ? 14 : 0,
@@ -87,16 +92,30 @@ export const KineticCaption: React.FC<KineticCaptionProps> = ({
         {chunkWords.map((w, i) => {
           const isActive = i === wordIndex;
           const isPast = i < wordIndex;
+          const wordColor = isDiary
+            ? isActive || isPast
+              ? "#141414"
+              : "rgba(20, 20, 20, 0.42)"
+            : isActive
+              ? highlightColor
+              : isPast
+                ? "#FAF6EE"
+                : "rgba(250, 246, 238, 0.84)";
+
           return (
             <span
               key={i}
               style={{
-                color: isActive ? highlightColor : isPast ? "#FAF6EE" : "rgba(250, 246, 238, 0.84)",
+                color: wordColor,
                 transform: isActive ? "scale(1.06)" : "scale(1)",
                 display: "inline-block",
-                textShadow: isBox
-                  ? "0 2px 6px rgba(0,0,0,0.8)"
-                  : "0 0 8px rgba(0,0,0,0.95), 0 4px 12px rgba(0,0,0,0.95), -2px -2px 0 #0D0B0A, 2px -2px 0 #0D0B0A, -2px 2px 0 #0D0B0A, 2px 2px 0 #0D0B0A",
+                borderBottom: isDiary && isActive ? `4px solid ${highlightColor}` : "none",
+                paddingBottom: isDiary && isActive ? 2 : 0,
+                textShadow: isDiary
+                  ? "none"
+                  : isBox
+                    ? "0 2px 6px rgba(0,0,0,0.8)"
+                    : "0 0 8px rgba(0,0,0,0.95), 0 4px 12px rgba(0,0,0,0.95), -2px -2px 0 #0D0B0A, 2px -2px 0 #0D0B0A, -2px 2px 0 #0D0B0A, 2px 2px 0 #0D0B0A",
               }}
             >
               {w}

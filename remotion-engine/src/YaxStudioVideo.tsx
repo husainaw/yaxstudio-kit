@@ -13,6 +13,9 @@ import {
 import manifest from "./manifest.json";
 import { InkParticles } from "./components/InkParticles";
 import { KineticCaption } from "./components/KineticCaption";
+import { HandBoilFilter } from "./components/HandBoilFilter";
+import { DoodleParticles } from "./components/DoodleParticles";
+import { KawaiiDiaryCharacter } from "./components/KawaiiDiaryCharacter";
 
 interface ShotData {
   id: string;
@@ -29,13 +32,16 @@ interface ManifestData {
   project_title: string;
   episode_label: string;
   visual_style?: string;
+  doodle_mode?: "auto" | "hybrid" | "programmatic";
   paper_overlay?: boolean;
   enable_ink_particles?: boolean;
+  enable_doodle_particles?: boolean;
+  enable_line_boil?: boolean;
   vignette_opacity?: number;
   width: number;
   height: number;
   fps: number;
-  subtitle_style?: "outline" | "box" | "none";
+  subtitle_style?: "outline" | "box" | "kinetic" | "diary" | "none";
   subtitle_margin_v?: number;
   subtitle_font_size?: number;
   title_duration?: number;
@@ -45,19 +51,23 @@ interface ManifestData {
 
 const projectManifest = manifest as ManifestData;
 
-function accentToHex(accent: string): string {
+function accentToHex(accent: string, isKawaii = false): string {
   const a = accent.toLowerCase();
+  if (isKawaii && (a.includes("pink") || a.includes("blush") || a.includes("rose") || a.includes("warm") || a.includes("heart"))) {
+    return "#F472B6";
+  }
   if (a.includes("crimson") || a.includes("red")) return "#E8564A";
   if (a.includes("jade") || a.includes("emerald") || a.includes("turquoise")) return "#4AD4B3";
   if (a.includes("indigo") || a.includes("blue")) return "#7DA4E8";
-  return "#F6C96E";
+  return isKawaii ? "#F472B6" : "#F6C96E";
 }
 
-const TitleCard: React.FC<{ title: string; episode: string; durationInFrames: number }> = ({
-  title,
-  episode,
-  durationInFrames,
-}) => {
+const TitleCard: React.FC<{
+  title: string;
+  episode: string;
+  durationInFrames: number;
+  isKawaii?: boolean;
+}> = ({ title, episode, durationInFrames, isKawaii = false }) => {
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
   const opacity = interpolate(
@@ -71,6 +81,56 @@ const TitleCard: React.FC<{ title: string; episode: string; durationInFrames: nu
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
+
+  if (isKawaii) {
+    return (
+      <AbsoluteFill
+        style={{
+          backgroundColor: "#FFFFFF",
+          justifyContent: "center",
+          alignItems: "center",
+          padding: "0 80px",
+        }}
+      >
+        <div style={{ opacity, transform: `scale(${scale})`, textAlign: "center" }}>
+          <div
+            style={{
+              fontFamily: "'Trebuchet MS', 'Segoe UI', sans-serif",
+              fontSize: Math.max(22, Math.round(width / 42)),
+              color: "#141414",
+              opacity: 0.65,
+              letterSpacing: "4px",
+              textTransform: "uppercase",
+              marginBottom: 20,
+            }}
+          >
+            {episode}
+          </div>
+          <div
+            style={{
+              fontFamily: "'Trebuchet MS', 'Segoe UI', sans-serif",
+              fontSize: Math.max(40, Math.round(width / 19)),
+              fontWeight: 700,
+              color: "#141414",
+              letterSpacing: "0.5px",
+              lineHeight: 1.25,
+            }}
+          >
+            {title}
+          </div>
+          <div
+            style={{
+              width: lineWidth,
+              height: 4,
+              backgroundColor: "#F472B6",
+              borderRadius: 4,
+              margin: "24px auto",
+            }}
+          />
+        </div>
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <AbsoluteFill
@@ -163,21 +223,65 @@ const ShuimoShot: React.FC<{ shot: ShotData; index: number; durationInFrames: nu
     { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
   );
 
-  const accentHex = accentToHex(shot.accent_color || "warm gold");
+  const { width, height } = useVideoConfig();
   const visualStyle = projectManifest.visual_style || "shuimo_ink_wash";
+  const isKawaii = visualStyle === "kawaii_ink_doodle";
+  const accentHex = accentToHex(shot.accent_color || (isKawaii ? "pink" : "warm gold"), isKawaii);
   const enableInkParticles =
     projectManifest.enable_ink_particles ??
     (visualStyle === "shuimo_ink_wash" || visualStyle === "anime_metaphor");
-  const vignetteOpacity = projectManifest.vignette_opacity ?? 0.58;
+  const enableDoodleParticles = projectManifest.enable_doodle_particles ?? isKawaii;
+  const enableLineBoil = projectManifest.enable_line_boil ?? isKawaii;
+  const vignetteOpacity = projectManifest.vignette_opacity ?? (isKawaii ? 0 : 0.58);
+  const useProgrammaticDoodle =
+    isKawaii &&
+    (projectManifest.doodle_mode === "programmatic" || !shot.media_src);
+
+  const baselineY = Math.round(height * 0.735);
+  const charTop = Math.round(baselineY - height * 0.426);
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#0B0A09", opacity: fade }}>
+    <AbsoluteFill style={{ backgroundColor: isKawaii ? "#FFFFFF" : "#0B0A09", opacity: fade }}>
       <AbsoluteFill
         style={{
+          filter: enableLineBoil ? "url(#kawaii-boil)" : undefined,
           transform: `scale(${scale}) translate3d(${tx}px, ${ty}px, 0)`,
         }}
       >
-        {shot.media_src && shot.media_type === "video" ? (
+        {useProgrammaticDoodle ? (
+          <AbsoluteFill style={{ backgroundColor: "#FFFFFF" }}>
+            <div
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top: charTop,
+                display: "flex",
+                justifyContent: "center",
+              }}
+            >
+              <KawaiiDiaryCharacter
+                shotIndex={index}
+                durationInFrames={durationInFrames}
+                accentHex={accentHex}
+              />
+            </div>
+            <svg
+              width={width}
+              height={height}
+              viewBox={`0 0 ${width} ${height}`}
+              style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+            >
+              <path
+                d={`M ${Math.round(width * 0.1)} ${baselineY} Q ${Math.round(width * 0.5)} ${baselineY - 5} ${Math.round(width * 0.9)} ${baselineY}`}
+                fill="none"
+                stroke="#141414"
+                strokeWidth={4}
+                strokeLinecap="round"
+              />
+            </svg>
+          </AbsoluteFill>
+        ) : shot.media_src && shot.media_type === "video" ? (
           <Video
             src={staticFile(shot.media_src)}
             style={{ width: "100%", height: "100%", objectFit: "cover" }}
@@ -189,9 +293,13 @@ const ShuimoShot: React.FC<{ shot: ShotData; index: number; durationInFrames: nu
             style={{ width: "100%", height: "100%", objectFit: "cover" }}
           />
         ) : null}
+
+        {enableDoodleParticles ? (
+          <DoodleParticles seed={index + 1} accentHex={accentHex} count={7} />
+        ) : null}
       </AbsoluteFill>
 
-      {/* Style-aware vignette (subtle on clean 3D/sketch styles, richer on Shuimo/Documentary) */}
+      {/* Style-aware vignette (disabled on kawaii_ink_doodle, subtle on clean styles, richer on Shuimo/Documentary) */}
       {vignetteOpacity > 0 ? (
         <AbsoluteFill
           style={{
@@ -206,11 +314,12 @@ const ShuimoShot: React.FC<{ shot: ShotData; index: number; durationInFrames: nu
         <InkParticles seed={index + 1} accentHex={accentHex} count={16} />
       ) : null}
 
-      {/* Word-by-word Kinetic Caption */}
+      {/* Word-by-word Kinetic Caption (clean diary mode on kawaii_ink_doodle) */}
       <KineticCaption
         text={shot.vo_text}
         durationInFrames={durationInFrames}
         styleMode={projectManifest.subtitle_style || "outline"}
+        diaryMode={isKawaii}
         fontSize={projectManifest.subtitle_font_size || 52}
         marginV={projectManifest.subtitle_margin_v || 340}
         highlightColor={accentHex}
@@ -228,15 +337,21 @@ export const YaxStudioVideo: React.FC = () => {
   const titleFrames = Math.round((projectManifest.title_duration || 2.2) * fps);
   const overlapFrames = Math.round(0.6 * fps);
 
+  const isKawaii = (projectManifest.visual_style || "shuimo_ink_wash") === "kawaii_ink_doodle";
+  const enableLineBoil = projectManifest.enable_line_boil ?? isKawaii;
+
   let cursor = titleFrames - overlapFrames;
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#080808" }}>
+    <AbsoluteFill style={{ backgroundColor: isKawaii ? "#FFFFFF" : "#080808" }}>
+      {enableLineBoil ? <HandBoilFilter id="kawaii-boil" boilFps={6} cycleSteps={4} scale={1.35} /> : null}
+
       <Sequence from={0} durationInFrames={titleFrames}>
         <TitleCard
           title={projectManifest.project_title}
           episode={projectManifest.episode_label}
           durationInFrames={titleFrames}
+          isKawaii={isKawaii}
         />
       </Sequence>
 
@@ -251,18 +366,31 @@ export const YaxStudioVideo: React.FC = () => {
         );
       })}
 
-      {/* Subtle Golden Progress Line (especially nice for Long-Form / Reels pacing) */}
+      {/* Style-aware Progress Line */}
       <div
         style={{
           position: "absolute",
-          bottom: 0,
-          left: 0,
-          height: 5,
-          width: `${(frame / Math.max(1, durationInFrames)) * 100}%`,
-          background: "linear-gradient(90deg, #8B6933, #F6C96E)",
-          opacity: 0.85,
+          bottom: isKawaii ? 145 : 0,
+          left: isKawaii ? 140 : 0,
+          right: isKawaii ? 140 : undefined,
+          height: isKawaii ? 3 : 5,
+          backgroundColor: isKawaii ? "rgba(20, 20, 20, 0.10)" : "transparent",
+          width: isKawaii ? undefined : `${(frame / Math.max(1, durationInFrames)) * 100}%`,
+          background: isKawaii ? undefined : "linear-gradient(90deg, #8B6933, #F6C96E)",
+          opacity: isKawaii ? 1 : 0.85,
         }}
-      />
+      >
+        {isKawaii ? (
+          <div
+            style={{
+              height: 3,
+              width: `${(frame / Math.max(1, durationInFrames)) * 100}%`,
+              backgroundColor: "#141414",
+              borderRadius: 2,
+            }}
+          />
+        ) : null}
+      </div>
 
       {projectManifest.bgm_src ? <Audio src={staticFile(projectManifest.bgm_src)} volume={0.18} loop /> : null}
     </AbsoluteFill>
