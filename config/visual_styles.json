@@ -125,6 +125,20 @@
     "paper_opacity": 0.0,
     "swatches": ["#5ba4e6", "#f4729b", "#9cc57d"]
   },
+  "vox_style": {
+    "label": "Vox Style (Editorial Monochrome & Crimson)",
+    "tagline": "Tipografi kinetik majalah editorial, foto metafora B&W kontras tinggi, kertas krem & aksen merah tegas",
+    "best_for": ["Podcast & Monolog", "Refleksi & Filosofi", "Bisnis & Edukasi", "Editorial Reels"],
+    "art_style": "High-contrast silver-gelatin monochrome editorial photography designed for Vox-inspired magazine kinetic typography (strict 3-tone system: warm cream paper #EAE4D7, deep B&W monochrome #111111, and bold crimson red #C4161C)",
+    "technique": "Crisp Leica 35mm monochrome documentary photography with rich blacks, tactile fine film grain, sculptural directional studio or window lighting, clean generous negative space in upper frame for kinetic typography, or isolated single-subject cutouts on pure uniform white (#FFFFFF) / pitch black (#000000) backdrops",
+    "color_rule": "Strict silver-gelatin black-and-white monochrome photography paired in post-production with warm cream editorial paper (#EAE4D7) and a bold single geometric accent of {accent} (default crimson red #C4161C)",
+    "lighting": "Dramatic directional chiaroscuro, crisp rim lighting on hands and symbolic everyday objects, deep clean shadows for high-legibility editorial typography",
+    "motion_dna": "Editorial kinetic motion graphics (Remotion / Motion Director): word-synced blur-to-sharp typography contrast (light + extra-bold), numbered magazine header pages, cutout objects over crimson circles and offset rectangles, ghosted blurred background echo text, narrowing framing bars, volumetric top spotlight, and snappy vertical whip motion-blur cuts",
+    "negatives": "colorful saturated photography, glossy 3D CGI plastic render, anime faces, cartoon clipart, cluttered messy backgrounds, extra or distorted fingers, text, letters, logos, captions, or watermarks baked into generated photographs",
+    "paper_overlay": true,
+    "paper_opacity": 0.07,
+    "swatches": ["#eae4d7", "#111111", "#c4161c"]
+  },
   "custom": {
     "label": "Custom Visual Style",
     "tagline": "Ketik sendiri gaya visual bebas (Oil Painting, Noir Comic, Claymation, dll.)",

@@ -45,6 +45,7 @@ interface ManifestData {
   subtitle_margin_v?: number;
   subtitle_font_size?: number;
   title_duration?: number;
+  thumbnail_src?: string | null;
   bgm_src?: string | null;
   shots: ShotData[];
 }
@@ -67,9 +68,34 @@ const TitleCard: React.FC<{
   episode: string;
   durationInFrames: number;
   isKawaii?: boolean;
-}> = ({ title, episode, durationInFrames, isKawaii = false }) => {
+  thumbnailSrc?: string | null;
+}> = ({ title, episode, durationInFrames, isKawaii = false, thumbnailSrc = null }) => {
   const frame = useCurrentFrame();
   const { width } = useVideoConfig();
+
+  if (thumbnailSrc) {
+    const thumbFadeOut = interpolate(
+      frame,
+      [Math.max(0, durationInFrames - 18), durationInFrames],
+      [1, 0],
+      { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+    );
+    const thumbScale = interpolate(frame, [0, durationInFrames], [1.0, 1.03]);
+    return (
+      <AbsoluteFill style={{ opacity: thumbFadeOut, overflow: "hidden" }}>
+        <Img
+          src={staticFile(thumbnailSrc)}
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            transform: `scale(${thumbScale})`,
+          }}
+        />
+      </AbsoluteFill>
+    );
+  }
+
   const opacity = interpolate(
     frame,
     [0, 16, durationInFrames - 14, durationInFrames],
@@ -352,6 +378,7 @@ export const YaxStudioVideo: React.FC = () => {
           episode={projectManifest.episode_label}
           durationInFrames={titleFrames}
           isKawaii={isKawaii}
+          thumbnailSrc={projectManifest.thumbnail_src}
         />
       </Sequence>
 

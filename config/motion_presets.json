@@ -1,0 +1,464 @@
+{
+  "schemaVersion": "1.1.0",
+  "meta": {
+    "description": "Preset kategori style animasi video untuk aplikasi YaxStudio, Remotion, dan Motion Director",
+    "defaultFps": 30,
+    "supportedAspectRatios": ["9:16", "16:9", "1:1"]
+  },
+  "categories": [
+    {
+      "id": "documentary_data",
+      "name": "Dokumenter, Data & Investigasi",
+      "shortName": "Dokumenter & Data",
+      "useCases": ["Studi kasus", "Monolog reflektif", "Sejarah", "Berita", "Analisis bisnis"],
+      "presets": [
+        {
+          "id": "editorial_monochrome_crimson",
+          "label": "Editorial Monochrome & Crimson",
+          "shortLabel": "Editorial Crimson",
+          "description": "Halaman majalah krem bernomor, foto metafora B&W cutout, ghosted text, spotlight & aksen merah tegas.",
+          "recommendedVisualStyle": "vox_style",
+          "recommendedRenderEngine": "motion_director",
+          "palette": {
+            "background": "#EAE4D7",
+            "surface": "#080808",
+            "textPrimary": "#111111",
+            "textSecondary": "#57534E",
+            "accent": "#C4161C",
+            "highlightText": "#FFFFFF"
+          },
+          "surfaceEffects": {
+            "border": "2px solid #111111",
+            "backdropBlurPx": 0,
+            "shadow": "0 28px 60px rgba(0, 0, 0, 0.30)"
+          },
+          "typography": {
+            "headingFont": "EditorialBold",
+            "bodyFont": "EditorialSans",
+            "monoFont": "JetBrains Mono",
+            "headingWeight": 800,
+            "bodyWeight": 300,
+            "fontLoader": "local_static_fontface"
+          },
+          "motion": {
+            "effectiveFps": 30,
+            "style": "editorial_whip_blur",
+            "transition": "vertical_whip_blur",
+            "springConfig": { "damping": 26, "stiffness": 200, "mass": 0.85 },
+            "paperTextureOverlay": true
+          },
+          "audio": {
+            "sfxProfile": "editorial_thud_paper_whoosh",
+            "musicMood": "minimal_dark_felt_pad",
+            "targetLufs": -14.0
+          },
+          "layers": {
+            "background": ["EditorialHeaderPage", "WarmPaperCanvas", "DarkMonochromeBackdrop"],
+            "content": ["KineticWordBlurReveal", "CutoutCrimsonCircle", "OffsetRedPhotoCard", "GhostedEchoText", "NarrowingCrimsonSidebars"],
+            "postFx": ["VolumetricSpotlightCone", "PaperGrainOverlay", "WhipBlurTransition"]
+          }
+        },
+        {
+          "id": "vox_editorial",
+          "label": "Vox / Johnny Harris Highlight Style",
+          "shortLabel": "Vox Highlight",
+          "description": "Sorotan stabilo kuning pada kliping artikel, tekstur kertas koran, dan peta/data editorial.",
+          "recommendedVisualStyle": "vox_style",
+          "recommendedRenderEngine": "motion_director",
+          "palette": {
+            "background": "#F4F1EA",
+            "surface": "#FFFFFF",
+            "textPrimary": "#1A1A1A",
+            "textSecondary": "#525252",
+            "accent": "#FFE600",
+            "highlightText": "#000000"
+          },
+          "surfaceEffects": {
+            "border": "1px solid rgba(26, 26, 26, 0.16)",
+            "backdropBlurPx": 0,
+            "shadow": "0 18px 40px rgba(0, 0, 0, 0.16)"
+          },
+          "typography": {
+            "headingFont": "Playfair Display",
+            "bodyFont": "Inter",
+            "monoFont": "Courier Prime",
+            "headingWeight": 700,
+            "bodyWeight": 500,
+            "fontLoader": "remotion_google_or_local"
+          },
+          "motion": {
+            "effectiveFps": 12,
+            "style": "stop_motion",
+            "transition": "paper_match_cut",
+            "springConfig": { "damping": 26, "stiffness": 180, "mass": 0.9 },
+            "paperTextureOverlay": true
+          },
+          "audio": {
+            "sfxProfile": "marker_swipe_paper_shuffle",
+            "musicMood": "investigative_pulse",
+            "targetLufs": -14.0
+          },
+          "layers": {
+            "background": ["NewsprintPaperCanvas", "DocumentZoomBackdrop"],
+            "content": ["HighlighterMark", "PaperCutout", "MapRouteLine"],
+            "postFx": ["HalftoneOverlay", "PaperGrainOverlay"]
+          }
+        },
+        {
+          "id": "dark_moody_motion",
+          "label": "Iman Gadzhi / MagnatesMedia Dark Moody",
+          "shortLabel": "Dark Moody",
+          "description": "Latar gelap sinematik dengan parallax foto 2.5D dan grafik finansial elegan.",
+          "recommendedVisualStyle": "dark_cinematic_documentary",
+          "recommendedRenderEngine": "motion_director",
+          "palette": {
+            "background": "#0B132B",
+            "surface": "#16203C",
+            "textPrimary": "#FFFFFF",
+            "textSecondary": "#94A3B8",
+            "accent": "#F59E0B",
+            "highlightText": "#0B132B"
+          },
+          "surfaceEffects": {
+            "border": "1px solid rgba(255, 255, 255, 0.10)",
+            "backdropBlurPx": 8,
+            "shadow": "0 24px 60px rgba(0, 0, 0, 0.48)"
+          },
+          "typography": {
+            "headingFont": "Oswald",
+            "bodyFont": "Inter",
+            "monoFont": "JetBrains Mono",
+            "headingWeight": 700,
+            "bodyWeight": 400,
+            "fontLoader": "remotion_google_or_local"
+          },
+          "motion": {
+            "effectiveFps": 30,
+            "style": "smooth_cinematic",
+            "transition": "cinematic_push_cut",
+            "springConfig": { "damping": 24, "stiffness": 95, "mass": 1.1 },
+            "paperTextureOverlay": false
+          },
+          "audio": {
+            "sfxProfile": "deep_riser_sub_hit",
+            "musicMood": "dark_luxury_synth",
+            "targetLufs": -14.0
+          },
+          "layers": {
+            "background": ["ParallaxPhoto25D", "DeepNavyGradient"],
+            "content": ["AnimatedLineChart", "EditorialLowerThird"],
+            "postFx": ["DustParticles", "VignetteOverlay"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "shortform_retention",
+      "name": "Retensi Cepat & Short-Form",
+      "shortName": "Short-Form",
+      "useCases": ["TikTok", "Reels", "YouTube Shorts", "Talking-head"],
+      "presets": [
+        {
+          "id": "hormozi_kinetic",
+          "label": "High-Retention Kinetic Subtitles",
+          "shortLabel": "Kinetic Pop",
+          "description": "Teks tebal muncul per kata dengan warna aksen menyala dan punch-in zoom dinamis.",
+          "recommendedVisualStyle": "3d_visual_explainer",
+          "recommendedRenderEngine": "remotion_studio",
+          "palette": {
+            "background": "#000000",
+            "surface": "#18181B",
+            "textPrimary": "#FFFFFF",
+            "textSecondary": "#71717A",
+            "accent": "#A3E635",
+            "highlightText": "#000000"
+          },
+          "surfaceEffects": {
+            "border": "none",
+            "backdropBlurPx": 0,
+            "shadow": "0 10px 28px rgba(0, 0, 0, 0.65)"
+          },
+          "typography": {
+            "headingFont": "Anton",
+            "bodyFont": "Montserrat",
+            "monoFont": "Space Grotesk",
+            "headingWeight": 400,
+            "bodyWeight": 800,
+            "fontLoader": "remotion_google_or_local"
+          },
+          "motion": {
+            "effectiveFps": 30,
+            "style": "snappy_pop",
+            "transition": "punch_zoom_cut",
+            "springConfig": { "damping": 13, "stiffness": 240, "mass": 0.6 },
+            "paperTextureOverlay": false
+          },
+          "audio": {
+            "sfxProfile": "pop_whoosh_click",
+            "musicMood": "upbeat_minimal_groove",
+            "targetLufs": -14.0
+          },
+          "layers": {
+            "background": ["PunchInCamera"],
+            "content": ["KineticSubtitleWord", "ActiveWordGlow", "PopUpEmojiIcon"],
+            "postFx": ["SubtleEdgeVignette"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ui_simulation",
+      "name": "Simulasi UI & Digital (Modern)",
+      "shortName": "UI & Digital",
+      "useCases": ["Tips praktis", "Storytelling personal", "Hook 3 detik pertama", "SaaS Explainer"],
+      "presets": [
+        {
+          "id": "notification_glass_banner",
+          "label": "Floating Notification Banner (iOS/OS)",
+          "shortLabel": "Glass Banner",
+          "description": "Kapsul notifikasi bergaya kaca buram yang meluncur untuk menonjolkan poin penting.",
+          "recommendedVisualStyle": "dark_cinematic_documentary",
+          "recommendedRenderEngine": "motion_director",
+          "palette": {
+            "background": "#1E1E1E",
+            "surface": "rgba(255, 255, 255, 0.14)",
+            "textPrimary": "#F5F5F4",
+            "textSecondary": "#D6D3D1",
+            "accent": "#FF5A5F",
+            "highlightText": "#FFFFFF"
+          },
+          "surfaceEffects": {
+            "border": "1px solid rgba(255, 255, 255, 0.22)",
+            "backdropBlurPx": 18,
+            "shadow": "0 20px 50px rgba(0, 0, 0, 0.36)"
+          },
+          "typography": {
+            "headingFont": "Plus Jakarta Sans",
+            "bodyFont": "Inter",
+            "monoFont": "JetBrains Mono",
+            "headingWeight": 700,
+            "bodyWeight": 500,
+            "fontLoader": "remotion_google_or_local"
+          },
+          "motion": {
+            "effectiveFps": 30,
+            "style": "elastic_slide",
+            "transition": "soft_slide_stack",
+            "springConfig": { "damping": 17, "stiffness": 185, "mass": 0.8 },
+            "paperTextureOverlay": false
+          },
+          "audio": {
+            "sfxProfile": "ios_glass_ping_tap",
+            "musicMood": "clean_ambient_lo_fi",
+            "targetLufs": -14.0
+          },
+          "layers": {
+            "background": ["DimmedWallpaperBlur"],
+            "content": ["GlassNotificationBanner", "NotificationStack", "ChatBubbleTyping", "AppIconBadge"],
+            "postFx": ["GlassSpecularSheen"]
+          }
+        },
+        {
+          "id": "bento_keynote_ui",
+          "label": "Apple Keynote / Bento Grid UI",
+          "shortLabel": "Bento UI",
+          "description": "Kotak modular rapi dengan sudut membulat, angka metrik hidup, dan transisi spring mulus.",
+          "recommendedVisualStyle": "3d_visual_explainer",
+          "recommendedRenderEngine": "motion_director",
+          "palette": {
+            "background": "#0F172A",
+            "surface": "#1E293B",
+            "textPrimary": "#F8FAFC",
+            "textSecondary": "#94A3B8",
+            "accent": "#10B981",
+            "highlightText": "#0F172A"
+          },
+          "surfaceEffects": {
+            "border": "1px solid rgba(148, 163, 184, 0.18)",
+            "backdropBlurPx": 12,
+            "shadow": "0 22px 48px rgba(2, 6, 23, 0.45)"
+          },
+          "typography": {
+            "headingFont": "Space Grotesk",
+            "bodyFont": "Inter",
+            "monoFont": "JetBrains Mono",
+            "headingWeight": 700,
+            "bodyWeight": 400,
+            "fontLoader": "remotion_google_or_local"
+          },
+          "motion": {
+            "effectiveFps": 30,
+            "style": "apple_spring",
+            "transition": "morph_mask_reveal",
+            "springConfig": { "damping": 22, "stiffness": 150, "mass": 0.9 },
+            "paperTextureOverlay": false
+          },
+          "audio": {
+            "sfxProfile": "crisp_ui_click_swell",
+            "musicMood": "modern_tech_minimal",
+            "targetLufs": -14.0
+          },
+          "layers": {
+            "background": ["SubtleRadialMesh"],
+            "content": ["BentoCardGrid", "MetricCounter", "ProgressRing", "SlideRevealMask"],
+            "postFx": ["SoftTopGlow"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "light_edu_creative",
+      "name": "Edukasi Ringan & Kreatif",
+      "shortName": "Edukasi Kreatif",
+      "useCases": ["Tutorial", "Penjelasan konsep", "Lifestyle", "Self-Improvement"],
+      "presets": [
+        {
+          "id": "tactile_paper_doodle",
+          "label": "Ali Abdaal Tactile Paper & Doodle",
+          "shortLabel": "Paper Doodle",
+          "description": "Nuansa kertas hangat dengan coretan tangan, sticky note, dan animasi frame rendah 12 fps.",
+          "recommendedVisualStyle": "minimalist_sketch_explainer",
+          "recommendedRenderEngine": "remotion_studio",
+          "palette": {
+            "background": "#FAF8F5",
+            "surface": "#FFFFFF",
+            "textPrimary": "#292524",
+            "textSecondary": "#78716C",
+            "accent": "#EA580C",
+            "highlightText": "#FFFFFF"
+          },
+          "surfaceEffects": {
+            "border": "1.5px solid rgba(41, 37, 36, 0.14)",
+            "backdropBlurPx": 0,
+            "shadow": "0 14px 28px rgba(41, 37, 36, 0.10)"
+          },
+          "typography": {
+            "headingFont": "Poppins",
+            "bodyFont": "Plus Jakarta Sans",
+            "monoFont": "Courier Prime",
+            "headingWeight": 700,
+            "bodyWeight": 500,
+            "fontLoader": "remotion_google_or_local"
+          },
+          "motion": {
+            "effectiveFps": 12,
+            "style": "hand_drawn_sketch",
+            "transition": "page_flip_snap",
+            "springConfig": { "damping": 20, "stiffness": 150, "mass": 0.95 },
+            "paperTextureOverlay": true
+          },
+          "audio": {
+            "sfxProfile": "pen_scribble_paper_tap",
+            "musicMood": "warm_acoustic_pluck",
+            "targetLufs": -14.0
+          },
+          "layers": {
+            "background": ["DotGridBackground"],
+            "content": ["HandDrawnArrow", "SketchCircleHighlight", "StickyNoteCard"],
+            "postFx": ["PaperGrainOverlay", "OrganicLineBoil"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "technical_niche",
+      "name": "Teknis & Estetika Khusus (Niche)",
+      "shortName": "Teknis & Retro",
+      "useCases": ["Otomotif", "Elektronik", "AI", "Rekayasa produk", "Arsip retro"],
+      "presets": [
+        {
+          "id": "hud_blueprint_tech",
+          "label": "HUD / Blueprint Technical Schematic",
+          "shortLabel": "HUD Blueprint",
+          "description": "Tampilan cetak biru industri kontras tinggi dengan garis ukur, callout, dan data telemetri.",
+          "recommendedVisualStyle": "3d_visual_explainer",
+          "recommendedRenderEngine": "motion_director",
+          "palette": {
+            "background": "#121212",
+            "surface": "#1E1E1E",
+            "textPrimary": "#FFFFFF",
+            "textSecondary": "#A1A1AA",
+            "accent": "#FF6700",
+            "highlightText": "#121212"
+          },
+          "surfaceEffects": {
+            "border": "1px solid rgba(255, 103, 0, 0.35)",
+            "backdropBlurPx": 4,
+            "shadow": "none"
+          },
+          "typography": {
+            "headingFont": "Space Grotesk",
+            "bodyFont": "Inter",
+            "monoFont": "JetBrains Mono",
+            "headingWeight": 700,
+            "bodyWeight": 500,
+            "fontLoader": "remotion_google_or_local"
+          },
+          "motion": {
+            "effectiveFps": 30,
+            "style": "mechanical_linear",
+            "transition": "precision_grid_wipe",
+            "springConfig": { "damping": 28, "stiffness": 240, "mass": 0.7 },
+            "paperTextureOverlay": false
+          },
+          "audio": {
+            "sfxProfile": "servo_tick_telemetry_beep",
+            "musicMood": "industrial_precision_pulse",
+            "targetLufs": -14.0
+          },
+          "layers": {
+            "background": ["BlueprintGrid"],
+            "content": ["HudCoordinateFrame", "CalloutLeaderLine", "TechnicalSpecTable", "TelemetryBar"],
+            "postFx": ["MicroReticleOverlay"]
+          }
+        },
+        {
+          "id": "retro_crt_glitch",
+          "label": "Retro CRT / VHS Analog Glitch",
+          "shortLabel": "Retro CRT",
+          "description": "Efek monitor tabung lama dengan scanlines, timestamp VHS, dan aberasi kromatik 15 fps.",
+          "recommendedVisualStyle": "dark_cinematic_documentary",
+          "recommendedRenderEngine": "motion_director",
+          "palette": {
+            "background": "#09090B",
+            "surface": "#18181B",
+            "textPrimary": "#F1F5F9",
+            "textSecondary": "#94A3B8",
+            "accent": "#06B6D4",
+            "highlightText": "#09090B"
+          },
+          "surfaceEffects": {
+            "border": "1px solid rgba(6, 182, 212, 0.35)",
+            "backdropBlurPx": 0,
+            "shadow": "0 0 24px rgba(6, 182, 212, 0.18)"
+          },
+          "typography": {
+            "headingFont": "Bebas Neue",
+            "bodyFont": "Courier Prime",
+            "monoFont": "JetBrains Mono",
+            "headingWeight": 400,
+            "bodyWeight": 400,
+            "fontLoader": "remotion_google_or_local"
+          },
+          "motion": {
+            "effectiveFps": 15,
+            "style": "glitch_jitter",
+            "transition": "analog_glitch_cut",
+            "springConfig": { "damping": 12, "stiffness": 300, "mass": 0.55 },
+            "paperTextureOverlay": false
+          },
+          "audio": {
+            "sfxProfile": "vhs_static_tape_click",
+            "musicMood": "analog_synthwave_dark",
+            "targetLufs": -14.0
+          },
+          "layers": {
+            "background": ["DarkPhosphorScreen"],
+            "content": ["ChromaticAberrationText", "VhsTimestampBadge"],
+            "postFx": ["CrtScanlines", "StaticNoiseOverlay"]
+          }
+        }
+      ]
+    }
+  ]
+}

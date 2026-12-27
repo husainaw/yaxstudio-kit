@@ -32,13 +32,14 @@ yaxstudio/
 ├── config/
 │   ├── visual_styles.json      # 10 preset gaya visual + kontrol paper_overlay
 │   ├── persona.json            # Core Shuimo visual DNA, kamera, pencahayaan & audio
+│   ├── thumbnail_persona.json  # Persona Viral Story Hook & Visual Director (Editorial/Storybook/Cinema/Netflix)
 │   ├── presets.json            # 5 tema dunia cerita & 4 rasio platform
 │   └── alt_styles_2026.json    # Arsip katalog referensi gaya visual alternatif 2026
 ├── scripts/
 │   ├── generate_prompts.py     # Generator prompt pack Google Flow (Imagen + Veo) & cue sheet
 │   ├── generate_vo.py          # Multi-engine VO lokal (edge_tts, studio_vo, openvoice_lib, openvoice_clone)
 │   ├── render_video.py         # GPU CUDA 2.5D + FFmpeg NVENC/MFT hybrid Veo + .ass subtitle + chunking
-│   ├── generate_thumbnail.py   # Generator Cover Thumbnail 9:16 Style A (Editorial Sans + Amber Pill)
+│   ├── generate_thumbnail.py   # Generator Cover Thumbnail adaptif (Editorial, Storybook, Cinema 16:9, Netflix Key-Art)
 │   ├── export_capcut.py        # Export ke CapCut Desktop Draft (visual, VO, BGM & subtitle)
 │   └── sync_remotion.py        # Sinkronisasi storyboard.json & aset ke Remotion (style-aware FX)
 └── remotion-engine/            # Gen-2 Remotion Studio Engine (React + TypeScript)
@@ -114,9 +115,13 @@ Setelah terpasang, panggil langsung di Antigravity dengan `/yaxstudio`.
    - Mode uji cepat tanpa aset manual: tambahkan `--demo`.
    - Iterasi cepat subtitle/audio tanpa render ulang video: tambahkan `--reuse-video`.
    - Video panjang YouTube 5–10+ menit: gunakan `--workers 2 --chunk-size 10`.
-5. **Generate Cover Thumbnail 9:16 (Style A — Editorial Sans + Amber Pill):**
+5. **Generate Cover Thumbnail Adaptif (Auto: Editorial / Storybook / Cinema 16:9, atau `--mode netflix`):**
    ```powershell
-   python scripts/generate_thumbnail.py --image assets/images/shot_01.jpg --out output/thumbnail_9x16.png --eyebrow "DIARY · KALAMANA BERCERITA" --line1 "HOOK BARIS 1," --line2 "HOOK BARIS 2" --highlight "KATA KUNCI."
+   python scripts/generate_thumbnail.py --storyboard project/storyboard.json --mode auto --image assets/images/shot_01.jpg --out output/thumbnail_9x16.png --eyebrow "DIARY · KALAMANA BERCERITA" --line1 "HOOK BARIS 1," --line2 "HOOK BARIS 2" --highlight "KATA KUNCI."
+   # Atau gaya Poster Film Netflix (9:16 / 16:9):
+   # python scripts/generate_thumbnail.py --mode netflix --ratio 16:9 --image assets/images/shot_13.jpg --out output/thumbnail_netflix.png --line1 "DOA MALAM" --highlight "PULANGKAN IBU"
+   # Atau gaya YouTube Viral Clean High-CTR (16:9 / 9:16):
+   # python scripts/generate_thumbnail.py --mode youtube_viral --ratio 16:9 --image assets/images/shot_04.jpg --out output/thumbnail_yt_viral.png --line1 "SATU PAGI" --line2 "KETIKA TAKUT" --highlight "JADI BERANI!"
    ```
 6. **Opsional — Export CapCut Desktop Draft:**
    ```powershell

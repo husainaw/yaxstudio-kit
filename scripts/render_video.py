@@ -208,7 +208,23 @@ def probe_video_encoder(requested: str = "auto") -> tuple[str, str]:
             short_reason = reason[0] if reason else "probe failed"
             print(f"[WARN] h264_nvenc unavailable ({short_reason}); checking hardware MediaFoundation fallback...")
 
-    if req in ("auto", "nvenc", "mf_gpu"):
+    if req in ("auto", "qsv"):
+        p = subprocess.run(
+            [
+                "ffmpeg", "-hide_banner", "-loglevel", "error",
+                "-f", "lavfi", "-i", "color=c=black:s=256x256:d=0.1:r=30",
+                "-frames:v", "2", "-pix_fmt", "nv12",
+                "-c:v", "h264_qsv", "-preset", "faster", "-global_quality", "22", "-look_ahead", "0",
+                "-f", "null", "-",
+            ],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+        )
+        if p.returncode == 0:
+            return "qsv", "h264_qsv (Intel Quick Sync Video GPU)"
+        if req == "qsv":
+            print("[WARN] h264_qsv unavailable; checking hardware MediaFoundation fallback...")
+
+    if req in ("auto", "nvenc", "qsv", "mf_gpu"):
         p = subprocess.run(
             [
                 "ffmpeg", "-hide_banner", "-loglevel", "info",
@@ -237,6 +253,14 @@ def build_video_encode_args(encoder: str, fast: bool, crf: int = 20, final: bool
             "-c:v", "h264_nvenc", "-preset", preset,
             "-rc", "vbr", "-cq", str(crf), "-b:v", "0", "-pix_fmt", "yuv420p",
         ], "yuv420p"
+
+    if encoder == "qsv":
+        preset = "veryfast" if fast else ("medium" if final else "faster")
+        q_val = str(max(18, min(28, crf + 1)))
+        return [
+            "-c:v", "h264_qsv", "-preset", preset,
+            "-global_quality", q_val, "-look_ahead", "0", "-pix_fmt", "nv12",
+        ], "nv12"
 
     if encoder == "mf_gpu":
         quality = "75" if fast else ("82" if final else "78")

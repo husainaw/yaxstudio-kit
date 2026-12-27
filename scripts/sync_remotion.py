@@ -72,6 +72,12 @@ STYLE_FX_DEFAULTS = {
         "enable_line_boil": False,
         "vignette_opacity": 0.14,
     },
+    "vox_style": {
+        "enable_ink_particles": False,
+        "enable_doodle_particles": False,
+        "enable_line_boil": False,
+        "vignette_opacity": 0.16,
+    },
     "custom": {
         "enable_ink_particles": False,
         "enable_doodle_particles": False,
@@ -106,6 +112,7 @@ def sync_remotion(
     subtitle_style: str = "outline",
     doodle_mode: str = "auto",
     remotion_dir: Path | None = None,
+    thumbnail_path: Path | None = None,
 ) -> Path:
     presets = json.loads((ROOT / "config" / "presets.json").read_text(encoding="utf-8-sig"))
     story = json.loads(storyboard_path.read_text(encoding="utf-8-sig"))
@@ -173,6 +180,19 @@ def sync_remotion(
             shutil.copy2(bgm_src, media_dir / bgm_src.name)
             bgm_rel = f"project_data/media/{bgm_src.name}"
 
+    thumb_rel = None
+    thumb_candidates = [
+        thumbnail_path,
+        storyboard_path.parent / "output" / "thumbnail_9x16.png",
+        assets_dir / "thumbnail_9x16.png",
+        ROOT / "output" / "thumbnail_9x16.png",
+    ]
+    for tc in thumb_candidates:
+        if tc is not None and tc.exists():
+            shutil.copy2(tc, media_dir / "thumbnail_9x16.png")
+            thumb_rel = "project_data/media/thumbnail_9x16.png"
+            break
+
     has_any_media = any(s.get("media_src") for s in shots_manifest)
     if doodle_mode == "auto":
         resolved_doodle_mode = "hybrid" if has_any_media else "programmatic"
@@ -196,6 +216,7 @@ def sync_remotion(
         "subtitle_margin_v": plat["subtitle_margin_v"],
         "subtitle_font_size": plat["subtitle_font_size"],
         "title_duration": 2.2,
+        "thumbnail_src": thumb_rel,
         "bgm_src": bgm_rel,
         "shots": shots_manifest,
     }
@@ -228,6 +249,7 @@ def main() -> None:
         help="For kawaii_ink_doodle: hybrid uses assets/images or clips; programmatic draws SVG vector character; auto chooses based on media presence.",
     )
     parser.add_argument("--remotion-dir", default=str(ROOT / "remotion-engine"), help="Target remotion-engine directory.")
+    parser.add_argument("--thumbnail", default="", help="Optional 9:16 cover thumbnail PNG for Frame-0 opener.")
     args = parser.parse_args()
     sync_remotion(
         Path(args.storyboard),
@@ -235,6 +257,7 @@ def main() -> None:
         subtitle_style=args.subtitle_style,
         doodle_mode=args.doodle_mode,
         remotion_dir=Path(args.remotion_dir),
+        thumbnail_path=Path(args.thumbnail) if str(args.thumbnail).strip() else None,
     )
 
 

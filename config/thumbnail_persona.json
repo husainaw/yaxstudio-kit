@@ -1,0 +1,135 @@
+{
+  "persona_name": "Viral Story Hook & Visual Director",
+  "role": "Micro-Drama Hook Strategist and Style-Adaptive Social Cover Art Director",
+  "channels": {
+    "short_form_9_16": "@kalamana.us",
+    "long_form_16_9": "@kalamana.bercerita",
+    "serial_tag": "#KalamanaBercerita"
+  },
+  "copy_rules": {
+    "attention_window_seconds": 0.8,
+    "max_hook_words": 5,
+    "highlight_words": "1-2",
+    "never_repeat_title_verbatim": true,
+    "omit_sub_by_default": true,
+    "hook_angles": [
+      {
+        "id": "confession_batin",
+        "label": "Confession / Luka Sunyi",
+        "description": "Short first-person or intimate emotional ache in 2-5 words (e.g. 'BESOK IBU PULANG?')"
+      },
+      {
+        "id": "dilema_kontras",
+        "label": "Dilema / Kontras Tajam",
+        "description": "Two clashing values or moments in one punchy line (e.g. 'FLASH SALE VS CINCIN IBU')"
+      },
+      {
+        "id": "unfinished_mystery",
+        "label": "Unfinished Mystery / Dread",
+        "description": "Non-spoiler open loop or eerie tension for suspense/horror (e.g. 'KURSI ITU MASIH KOSONG.')"
+      }
+    ]
+  },
+  "frame_selection": {
+    "priority": "peak_emotion_or_tension",
+    "prefer": [
+      "close expressive face or tearful eyes",
+      "climactic shared gesture (praying, holding key object)",
+      "single eerie/symbolic focal object"
+    ],
+    "avoid": [
+      "neutral transition shots",
+      "cluttered wide shots with tiny subjects"
+    ],
+    "safe_zones": {
+      "9_16": "Instagram 3:4 profile grid y=260..1600, clear of faces and TikTok/Reels bottom-right UI",
+      "16_9": "Clear of YouTube bottom-right duration badge (x > 75%, y > 78%) with 35-45% side contrast"
+    }
+  },
+  "modes": {
+    "editorial": {
+      "label": "Style A — Editorial Kontras",
+      "best_for_styles": [
+        "shuimo_ink_wash",
+        "anime_metaphor",
+        "dark_cinematic_documentary",
+        "cobalt_riso_editorial",
+        "3d_visual_explainer",
+        "vox_style"
+      ],
+      "ratio": "9:16",
+      "accent_hex": "#F4B852",
+      "text_hex": "#F6F3EC",
+      "pill_text_hex": "#121110",
+      "scrim_strength": 0.70,
+      "show_eyebrow": true
+    },
+    "storybook": {
+      "label": "Style B — Warm Storybook / Diary",
+      "best_for_styles": [
+        "kawaii_ink_doodle",
+        "whimsical_crayon_storybook",
+        "pastel_papercraft_diorama",
+        "minimalist_sketch_explainer"
+      ],
+      "ratio": "9:16",
+      "accent_hex": "#F6CF7D",
+      "text_hex": "#241D1B",
+      "eyebrow_hex": "#5C4B45",
+      "pill_text_hex": "#241D1B",
+      "warm_scrim_hex": "#FFF9F0",
+      "scrim_strength": 0.78,
+      "show_eyebrow": true
+    },
+    "cinema_16_9": {
+      "label": "Style C — Cinema Suspense 16:9",
+      "best_for_platforms": [
+        "youtube_16_9",
+        "cinema_21_9"
+      ],
+      "ratio": "16:9",
+      "accent_hex": "#E8564A",
+      "text_hex": "#F6F3EC",
+      "pill_text_hex": "#FFFFFF",
+      "scrim_strength": 0.84,
+      "side": "left",
+      "show_eyebrow": false
+    },
+    "netflix": {
+      "label": "Style D — Netflix Key-Art Poster",
+      "best_for_styles": [
+        "dark_cinematic_documentary",
+        "anime_metaphor",
+        "shuimo_ink_wash",
+        "3d_visual_explainer",
+        "vox_style"
+      ],
+      "ratio": "auto",
+      "accent_hex": "#E50914",
+      "text_hex": "#F5F2EB",
+      "highlight_hex": "#F5F2EB",
+      "eyebrow_hex": "#D4D0C8",
+      "scrim_strength": 0.90,
+      "side": "left",
+      "show_eyebrow": true,
+      "default_eyebrow": "KALAMANA · ORIGINAL"
+    },
+    "youtube_viral": {
+      "label": "Style E — YouTube Viral (Clean High-CTR)",
+      "best_for_platforms": [
+        "youtube_16_9",
+        "reels_tiktok_9_16"
+      ],
+      "ratio": "auto",
+      "accent_hex": "#FFE600",
+      "text_hex": "#FFFFFF",
+      "pill_text_hex": "#111111",
+      "scrim_strength": 0.78,
+      "side": "left",
+      "show_eyebrow": false,
+      "contrast_boost": 1.20,
+      "saturation_boost": 1.26,
+      "sharpness_boost": 1.32
+    }
+  }
+}
